@@ -4,7 +4,9 @@ import argparse
 import signal
 import time
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from dataclasses import replace
 from pathlib import Path
 from threading import Event
 
@@ -23,11 +25,11 @@ def demo():
             return show
 
     session = SportSession(Console(), clock=lambda: now)
-    controller = Controller(session, [(ZERO, 10)])
+    controller = Controller(session, [(ZERO, 10)], announce=print)
     print("离线演示 · 无网络连接")
     for i in range(30):
         now = i / 10
-        pad = Pad(now, L1 if 1 <= i < 29 else 0)
+        pad = Pad(now, L1 if 1 <= i < 13 or i == 28 else 0)
         scene = Scene(now, i >= 16, "palm" if i >= 16 else "")
         old = controller.status
         controller.tick(now, Inputs(pad, 2.0, now, 0, now, scene))
@@ -58,6 +60,24 @@ def audio_player(directory, stack):
     return play
 
 
+def voice_prompts(speaker, stack):
+    """语音在独立线程中发送，音响不在线也不阻塞运动循环。"""
+    from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
+
+    publisher = speaker.create_publisher(speaker.SAY)
+    stack.callback(publisher.Close)
+    worker = stack.enter_context(ThreadPoolExecutor(max_workers=1))
+
+    def send(text):
+        try:
+            if not publisher.Write(String_(text), 0.4):
+                print("语音未送达，请检查 PC2 音响服务。", flush=True)
+        except Exception as error:
+            print(f"发送语音提示失败，{error}", flush=True)
+
+    return lambda text: worker.submit(send, text)
+
+
 def run(args):
     from unitree_sdk2py.core.channel import ChannelFactoryInitialize
 
@@ -77,13 +97,16 @@ def run(args):
         if args.web:
             program = "monitor" if args.monitor else "drive" if args.drive else "main"
             web = stack.enter_context(serve(args.host, args.port, args.interface,
-                                            sensors.snapshot(None), program, args.dance))
+                                            sensors.snapshot(None), program, args.dance,
+                                            speaker=args.speaker))
         camera = stack.enter_context(Camera(args.models, args.web)) if args.vision else None
         if not args.monitor:
             play = audio_player(args.audio, stack) if args.audio else None
+            announce = voice_prompts(args.speaker, stack) if args.speaker else None
             session = SportSession(connect_sport(), audio=play)
-            stack.callback(session.release)
-            controller = Controller(session, route, drive=args.drive, dance=args.dance, look=args.look)
+            controller = Controller(session, route, drive=args.drive, dance=args.dance,
+                                    look=args.look, announce=announce)
+            stack.callback(controller.close)
             print("真机模式，请先确认原厂手柄可用、机器狗已站稳、场地已清空。")
         else:
             print("只读监测，原厂手柄仍有效。")
@@ -108,20 +131,23 @@ def run(args):
             else:
                 controller.tick(now, inputs)
                 status, command = controller.status, session.command
+                if web:
+                    web.interacting = controller.interacting
                 if status != last_status:
                     print(status, flush=True)
                     last_status = status
             if web:
-                web.latest = (inputs, status, command, args.interface)
+                display = replace(inputs, scene=camera.display_scene) if camera else inputs
+                web.latest = (display, status, command, args.interface)
             stop.wait(max(0, 0.05 - (time.monotonic() - now)))
 
 
-def start(*, monitor=False, drive=False, web=False):
+def start(*, monitor=False, drive=False, web=False, speaker=None):
     parser = argparse.ArgumentParser(description="Go2 只读检查" if monitor else "Go2 高层控制")
     parser.add_argument("interface", help="连接 Go2 的网卡名")
-    parser.set_defaults(monitor=monitor, drive=drive, vision=not drive and not monitor,
+    parser.set_defaults(monitor=monitor, drive=drive, speaker=speaker, vision=not drive and not monitor,
                         trajectory=None, audio=None, look=False, dance=False)
-    parser.add_argument("--web", action="store_true", default=web, help="开启只读网页")
+    parser.add_argument("--web", action="store_true", default=web, help="开启网页监控，互动模式可调节 PC2 的提示音量")
     parser.add_argument("--host", default="127.0.0.1", help="网页监听地址，默认只允许本机访问")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--models", type=Path, default=Path(__file__).resolve().parents[2] / "models")

@@ -110,6 +110,52 @@ class ControlTests(unittest.TestCase):
             self.step(i, person=True, gesture="heart")
         self.sport.Heart.assert_called_once()
         self.step(88, 0)
+        self.assertTrue(self.session.active)
+        self.step(89, L1)
+        self.assertFalse(self.session.active)
+
+    def test_interaction_toggle_and_voice(self):
+        say = Mock()
+        self.control.announce = say
+        self.arm()
+        self.step(12, pad=Pad(1.2, 0, changes=1))
+        for i in range(13, 23):
+            self.step(i, pad=Pad(i / 10, 0, changes=1))
+        self.assertTrue(self.session.active)
+        self.assertTrue(self.control.interacting)
+        say.assert_called_once_with("Gesture mode on.")
+        self.step(23, pad=Pad(2.3, L1, changes=2))
+        for i in range(24, 39):
+            self.step(i, pad=Pad(i / 10, L1, changes=2))
+        self.assertFalse(self.session.active)
+        self.assertEqual(say.call_args_list, [call("Gesture mode on."), call("Gesture mode off.")])
+        self.assertEqual(self.sport.SwitchJoystick.call_count, 2)
+
+    def test_quick_second_press_and_fault(self):
+        for reason in (dict(pad=Pad(1.4, 0, changes=3)), dict(scene=None), dict(distance=0.3)):
+            with self.subTest(reason=reason):
+                self.setUp()
+                self.control.announce = Mock()
+                self.arm()
+                self.step(12)
+                self.step(13, pad=Pad(1.3, 0, changes=1))
+                self.step(14, 0, **reason)
+                self.assertFalse(self.session.active)
+                self.assertFalse(self.control.interacting)
+                self.control.announce.assert_called_with("Gesture mode off.")
+
+    def test_drive_still_exits_on_release(self):
+        self.control.drive = True
+        self.arm()
+        self.step(12, 0)
+        self.assertFalse(self.session.active)
+
+    def test_no_unsafe_reentry(self):
+        self.arm()
+        self.step(12, 0)
+        self.step(13, 0, axes=(.4, 0, 0, 0))
+        self.assertFalse(self.control.interacting)
+        self.step(14, 0)
         self.assertFalse(self.session.active)
 
     def test_dances_opt_in(self):

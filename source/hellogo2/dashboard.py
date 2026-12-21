@@ -35,8 +35,9 @@ def telemetry(inputs, status, command, interface, after=""):
     if pad and now - pad.stamp <= 0.3:
         state["pad"] = dict(via_state=pad.via_state, axes=[number(x) for x in pad.axes],
                             keys=[name for i, name in enumerate(BUTTONS) if pad.keys & (1 << i)])
-    if scene and now - scene.stamp <= 0.75 and scene.jpeg:
+    if scene and scene.jpeg and (scene.held or now - scene.stamp <= 0.75):
         camera = dict(stamp=str(scene.stamp), fps=number(scene.fps), boxes=scene.boxes,
+                      held=scene.held,
                       inference_ms=number(scene.inference_ms),
                       has_yolo=scene.has_yolo, has_gestures=scene.has_gestures,
                       near=scene.person, gesture=scene.gesture)
@@ -89,17 +90,28 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError, OSError):
             self.send_error(400)
             return
-        if not self.server.speaker_lock.acquire(blocking=False):
+        volume = topic == speaker.VOLUME
+        if self.server.program == "main" and not volume:
+            self.send_error(403)
+            return
+        lock = self.server.volume_lock if volume else self.server.speaker_lock
+        if not lock.acquire(blocking=False):
             self.send_error(429)
             return
         try:
-            speaker.send(topic, value)
+            if volume:
+                # 拖动时复用同一发布器，避免每个音量值都重新等待 DDS 发现。
+                if self.server.volume_publisher is None:
+                    self.server.volume_publisher = speaker.create_publisher(topic)
+                speaker.send(topic, value, self.server.volume_publisher)
+            else:
+                speaker.send(topic, value)
         except Exception as error:
             print(f"音响 DDS 发送失败，{error}", flush=True)
             self.send_error(503)
             return
         finally:
-            self.server.speaker_lock.release()
+            lock.release()
         self.send_response(204)
         self.end_headers()
 
@@ -120,9 +132,9 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/guide":
             inputs, status, _, interface = self.server.latest
             data = dict(interface=interface, status=status, program=self.server.program,
-                        dance=self.server.dance, sport=None)
+                        dance=self.server.dance, interacting=self.server.interacting, sport=None)
             scene = inputs.scene
-            data["streaming"] = bool(scene and time.monotonic() - scene.stamp <= 0.75 and scene.jpeg)
+            data["streaming"] = bool(scene and not scene.held and time.monotonic() - scene.stamp <= 0.75 and scene.jpeg)
             if time.monotonic() - inputs.sport_stamp <= 0.5:
                 data["sport"] = dict(error=inputs.error)
             content = json.dumps(data).encode()
@@ -130,6 +142,7 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/state":
             after = parse_qs(url.query).get("after", [""])[0]
             data = telemetry(*self.server.latest, after=after)
+            data["interacting"] = self.server.interacting
             content = json.dumps(data, allow_nan=False).encode()
             mime = "application/json"
         else:
@@ -154,18 +167,22 @@ def serve(host, port, interface, initial, program="monitor", dance=False, *, spe
         server.page = HTML.read_bytes()
         if program == "vision":
             server.page = server.page.replace(b'data-view="dashboard"', b'data-view="vision"')
-        if speaker is not None and program != "test":
-            raise ValueError("只有 web_test 支持音响指令")
+        if speaker is not None and program not in ("test", "main"):
+            raise ValueError("仅测试和手势互动模式可使用音响")
         server.speaker = speaker
         server.speaker_lock = Lock()
+        server.volume_lock = Lock()
+        server.volume_publisher = None
         server.speaker_code = ""
         if speaker is not None:
-            server.page = server.page.replace(b'data-speaker="off"', b'data-speaker="on"', 1)
+            mode = b"volume" if program == "main" else b"on"
+            server.page = server.page.replace(b'data-speaker="off"', b'data-speaker="' + mode + b'"', 1)
             if not ip_address(server.server_address[0]).is_loopback:
                 server.speaker_code = secrets.token_urlsafe(8)
                 print("局域网音响测试码", server.speaker_code, flush=True)
         server.languages = LANGUAGES.read_bytes()
         server.program = program
+        server.interacting = False
         server.dance = dance
         server.latest = (initial, "等待数据", "只读", interface)
         thread = Thread(target=server.serve_forever, daemon=True)
@@ -176,3 +193,6 @@ def serve(host, port, interface, initial, program="monitor", dance=False, *, spe
         finally:
             server.shutdown()
             thread.join()
+            with server.volume_lock:
+                if server.volume_publisher is not None:
+                    server.volume_publisher.Close()

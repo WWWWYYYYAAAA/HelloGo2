@@ -19,6 +19,7 @@ class Scene:
     inference_ms: float = 0.0
     has_yolo: bool = True
     has_gestures: bool = True
+    held: bool = False
 
 
 def classify(hands, labels):
@@ -127,11 +128,22 @@ class Camera:
         self.yolo_only = yolo_only
         self.web = web
         self.directory = directory
-        self.scene = None
+        self._display = None
         self.error = None
         self.warning = ""
         self.stop = Event()
         self.thread = Thread(target=self._run, daemon=True)
+
+    @property
+    def display_scene(self):
+        """仅供网页显示，可能是损坏帧之前的最后一张有效图像。"""
+        return self._display
+
+    @property
+    def scene(self):
+        """控制器只接收当前有效帧。"""
+        current = self._display
+        return None if current and current.held else current
 
     def __enter__(self):
         self.thread.start()
@@ -171,15 +183,16 @@ class Camera:
                     stamp = time.monotonic()
                     code, data = video.GetImageSample()
                     if code or not data:
-                        self.scene = None
+                        self._display = None
                         self.warning = f"相机暂不可用 ({code})，正在重试"
                         self.stop.wait(0.5)
                         continue
                     try:
                         frame = decode(data)
                     except (ValueError, cv2.error):
-                        # 只丢弃这一帧。让控制循环看到输入缺失，禁止复用上一帧。
-                        self.scene = None
+                        # 保留原时间戳和 JPEG，仅用于网页。连续坏帧不重复复制。
+                        if self._display and not self._display.held:
+                            self._display = replace(self._display, held=True)
                         self.warning = "相机坏帧，正在重试"
                         previous = None
                         bad_frames += 1
@@ -198,7 +211,8 @@ class Camera:
                         scene = replace(scene, jpeg=jpeg.tobytes(), fps=fps)
                         previous = stamp
                     self.warning = ""
-                    self.scene = scene
+                    self._display = scene
                     self.stop.wait(0.03)
         except Exception as exc:
+            self._display = None
             self.error = exc

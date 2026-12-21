@@ -81,7 +81,7 @@ def main():
             status = camera.warning or "testControllerNotice"
             if camera.error:
                 status = f"视觉异常 {camera.error}"
-            web.latest = (sensors.snapshot(camera.scene), status, "只读监测", args.interface)
+            web.latest = (sensors.snapshot(camera.display_scene), status, "只读监测", args.interface)
             stop.wait(0.05)
 
 

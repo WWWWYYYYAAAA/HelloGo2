@@ -8,7 +8,7 @@ volume=${3:-75}
 ready=${4:-85}
 if [[ ! $target =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.@-]*$ ||
       ! $iface =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ||
-      ! $volume =~ ^([0-9]{1,2}|100)$ || ! $ready =~ ^([0-9]{1,2}|100)$ || $# -gt 4 ]]; then
+      ! $volume =~ ^([0-9]{1,2}|1[0-9]{2}|200)$ || ! $ready =~ ^([0-9]{1,2}|1[0-9]{2}|200)$ || $# -gt 4 ]]; then
     echo "用法：bash tools/pc2_speaker/deploy.sh unitree@192.168.123.102 eth0 75 85" >&2
     exit 2
 fi

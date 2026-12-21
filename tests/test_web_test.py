@@ -31,10 +31,10 @@ class TestPage(unittest.TestCase):
 
     def test_speaker_validation(self):
         for key, value, topic in [("say", "Hello", speaker.SAY), ("play", "Hello", speaker.PLAY),
-                                  ("volume", "0", speaker.VOLUME)]:
+                                  ("volume", "0", speaker.VOLUME), ("volume", "200", speaker.VOLUME)]:
             self.assertEqual(speaker_request(speaker, dict(action=key, value=value)), (topic, value))
         for payload in (None, [], {}, dict(action="drive", value="1"),
-                        dict(action="volume", value="101"), dict(action="play", value="../Hello"),
+                        dict(action="volume", value="201"), dict(action="play", value="../Hello"),
                         dict(action="say", value=" "), dict(action="say", value="a"*121),
                         dict(action="say", value=None), dict(action="say", value="ok", topic="other")):
             with self.assertRaises(ValueError):
@@ -60,7 +60,8 @@ class TestPage(unittest.TestCase):
 
         valid = cv2.imencode(".jpg", np.zeros((24, 32, 3), np.uint8))[1].tobytes()
         camera = Camera(Path("models"), web=True, yolo_only=True)
-        camera.scene = Scene(time.monotonic(), person=True)
+        camera._display = Scene(time.monotonic(), person=True, jpeg=b"last")
+        first_stamp = camera.display_scene.stamp
         detector = Mock()
         detector.detect.return_value = Scene(time.monotonic())
         frames = iter([valid[:-2], b"invalid JPEG", valid])
@@ -69,6 +70,13 @@ class TestPage(unittest.TestCase):
             data = next(frames)
             if data == valid:
                 self.assertIsNone(camera.scene)
+                held = camera.display_scene
+                self.assertTrue(held.held)
+                self.assertEqual(held.stamp, first_stamp)
+                self.assertEqual(held.jpeg, b"last")
+                state = telemetry(web_test.DisplaySensors().snapshot(held), "", "", "", str(first_stamp))
+                self.assertTrue(state["camera"]["held"])
+                self.assertNotIn("image", state["camera"])
                 camera.stop.set()
             return 0, data
 
@@ -80,4 +88,5 @@ class TestPage(unittest.TestCase):
         self.assertIsNone(camera.error)
         self.assertEqual(camera.warning, "")
         self.assertTrue(camera.scene.jpeg)
+        self.assertFalse(camera.scene.held)
         detector.detect.assert_called_once()

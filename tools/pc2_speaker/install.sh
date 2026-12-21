@@ -6,7 +6,7 @@ root=$HOME/hellogo2-speaker
 unit=hellogo2-speaker.service
 units=$HOME/.config/systemd/user
 [[ $stage == "$HOME"/.speaker-???????? && $EUID != 0 ]] || exit 2
-[[ $1 =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ && $2 =~ ^([0-9]{1,2}|100)$ && $3 =~ ^([0-9]{1,2}|100)$ ]] || exit 2
+[[ $1 =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ && $2 =~ ^([0-9]{1,2}|1[0-9]{2}|200)$ && $3 =~ ^([0-9]{1,2}|1[0-9]{2}|200)$ ]] || exit 2
 [[ -d /sys/class/net/$1 ]] || { echo "PC2 上没有网卡 $1"; exit 1; }
 command -v aplay >/dev/null && command -v amixer >/dev/null || { echo "请安装 alsa-utils"; exit 1; }
 if [[ -e $root && ! -f $root/.pc2-speaker ]]; then

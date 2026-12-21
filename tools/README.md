@@ -41,13 +41,17 @@ python3 -m tools.speaker play eth0 Hello
 python3 -m tools.speaker volume eth0 0
 ```
 
+在 `python3 scripts/web_test.py eth0` 或 `python3 scripts/main.py eth0 --web` 的 Dashboard 里，拖动音量滑块即可发送指令。进入和退出手势互动时，main.py 会在后台向 PC2 发送英文提示，驾驶和测试脚本不会触发切换。
+
+MCP01 的硬件音量最高为 100%。101–200% 会把硬件保持在上限，并在播放时对本服务的 16 位 PCM 音频施加 1.01–2 倍软件增益。峰值经过软限幅。实际响度取决于原录音，200% 不代表听起来响两倍。建议先用低音量测试。
+
 调试用 20%，最后一条会静音。再次发送正数即可恢复。音量命令直接控制 MCP01 的两组硬件音量，播放中也能调节，会影响共用该声卡的程序。重启服务后恢复开机配置。发送成功表示匹配到了订阅端并已写入 DDS。播放结果看 PC2 的 `journalctl -fu hellogo2-speaker`。
 
 | DDS 话题 | String_ 的 data 示例 | 功能 |
 | --- | --- | --- |
 | `rt/hellogo2/speaker/say` | `"Good morning!"` | 合成并朗读 1 到 120 个字符 |
 | `rt/hellogo2/speaker/play` | `"Hello"` | 按名称点播 PC2 上的录音 |
-| `rt/hellogo2/speaker/volume` | `"20"` | 0 到 100 的整数字符串，0 静音 |
+| `rt/hellogo2/speaker/volume` | `"20"` | 0 到 200 的整数字符串，0 静音 |
 
 SDK2 默认域为 0。可在服务端和发送端同时指定 `--domain`。同域的设备都能向音响发消息，只在可信网络启动。两类播放请求按接收顺序逐条处理，最多等待 4 条，队满时丢弃新请求。音量单独处理。
 

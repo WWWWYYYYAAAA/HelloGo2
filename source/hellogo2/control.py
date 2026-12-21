@@ -75,7 +75,7 @@ class Inputs:
     height: float = 0.0
 
     def fault(self, now, need_camera):
-        if not self.pad or not 0 <= now - self.pad.stamp <= 0.30:
+        if not self.pad or self.pad.via_state or not 0 <= now - self.pad.stamp <= 0.30:
             return "等待手柄"
         if not all(math.isfinite(x) and abs(x) <= 1 for x in self.pad.axes):
             return "摇杆数据异常"
@@ -93,12 +93,15 @@ class Inputs:
 class Controller:
     """每次 tick 只处理最新状态，SDK 调用交给 session。"""
 
-    def __init__(self, session, route, *, drive=False, dance=False, look=False):
+    def __init__(self, session, route, *, drive=False, dance=False, look=False, announce=None):
         self.session = session
         self.route = route
         self.drive = drive
         self.dance = dance
         self.look = look
+        self.announce = announce
+        self.interacting = False
+        self.l1_released = False
         self.ready = False
         self.hold_since = None
         self.last_tick = None
@@ -119,8 +122,19 @@ class Controller:
         self.ready = False
         self.hold_since = None
         self.session.release()
+        self._set_interaction(False)
         self._reset_route()
         self.status = reason
+
+    def _set_interaction(self, enabled):
+        if self.interacting == enabled:
+            return
+        self.interacting = enabled
+        if self.announce:
+            self.announce("Gesture mode on." if enabled else "Gesture mode off.")
+
+    def close(self):
+        self._cancel("程序退出")
 
     def tick(self, now, inputs):
         dt = 0 if self.last_tick is None else now - self.last_tick
@@ -134,42 +148,60 @@ class Controller:
                      or pad.keys != L1 or pad.changes != self.changes)):
             self.ready = False
             self.session.move(ZERO)
+            self._set_interaction(False)
             self.status = "已请求停车，请回中摇杆以交还手柄"
             return
         if fault or dt > 0.30:
             self._cancel(fault or "控制循环超时")
             return
 
-        if pad.keys == 0 and pad.centered:
-            self._cancel("原厂手动，单独长按 L1 接管")
-            self.ready = now >= self.lock_until
-            if not self.ready:
-                self.status = "已交还手柄，等待动作冷却"
-            return
-        if (pad.keys != L1 or not self.ready
-                or (not pad.centered and not (self.drive and self.session.active))):
-            self._cancel("请松开所有按键并回中")
-            return
-        if self.hold_since is None:
-            self.hold_since = pad.stamp
-            self.changes = pad.changes
-            self.status = "确认 L1 长按"
-            return
-        if self.changes != pad.changes:
-            self._cancel("按键已变化，请重新回中")
-            return
         if not self.session.active:
+            if pad.keys == 0 and pad.centered:
+                self.hold_since = None
+                self.ready = now >= self.lock_until
+                self.status = "原厂手动，单独长按 L1 接管" if self.ready else "已交还手柄，等待动作冷却"
+                return
+            if pad.keys != L1 or not self.ready or not pad.centered:
+                self._cancel("请松开所有按键并回中")
+                return
+            if self.hold_since is None:
+                self.hold_since = pad.stamp
+                self.changes = pad.changes
+                self.status = "确认 L1 长按"
+                return
+            if self.changes != pad.changes:
+                self._cancel("按键已变化，请重新回中")
+                return
             if pad.stamp - self.hold_since >= 1.0:
                 self.session.acquire()
                 self.acquired_at = self.session.clock()
+                self.l1_released = False
                 self.status = "等待接管后的手柄数据"
             return
-        if pad.stamp <= self.acquired_at:
+
+        if not self.ready or pad.keys not in (0, L1):
+            self._cancel("请松开所有按键并回中")
             return
         if self.drive:
-            self.status = "SDK 手动"
-            self.session.move(pad.velocity())
+            # 驾驶仍需持续按住 L1。
+            if pad.keys != L1 or pad.changes != self.changes:
+                self._cancel("请松开所有按键并回中")
+            elif pad.stamp > self.acquired_at:
+                self.status = "SDK 手动"
+                self.session.move(pad.velocity())
             return
+
+        # 首次放开只确认进入。若短按发生在两个控制周期之间，也能通过计数退出。
+        released_now = not self.l1_released and pad.keys == 0
+        if (self.l1_released and pad.keys == L1) or pad.changes - self.changes > int(released_now):
+            self._cancel("已退出手势互动")
+            return
+        if released_now:
+            self.l1_released = True
+            self.changes = pad.changes
+        if pad.stamp <= self.acquired_at:
+            return
+        self._set_interaction(True)
         if self.playing:
             self.elapsed += dt
         self.playing = False

@@ -1,6 +1,7 @@
 """给 USB 音响发一句话或点播录音。用法见 tools/README.md。"""
 
 import argparse
+import os
 import re
 import shutil
 import signal
@@ -12,7 +13,7 @@ import wave
 from contextlib import ExitStack
 from pathlib import Path
 from queue import Empty, Full, Queue
-from threading import Lock
+from threading import Lock, Timer
 
 SAY = "rt/hellogo2/speaker/say"
 PLAY = "rt/hellogo2/speaker/play"
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CLIPS = {"Hello": "Hello.wav", "Heart": "baby_gowl_heart.wav",
          "Dance1": "dance_music_23sec.wav", "Dance2": "dance2_35sec.wav"}
 MAX_CHARS = 120
+MAX_VOLUME = 200
 
 
 def check(topic, data):
@@ -29,9 +31,25 @@ def check(topic, data):
         raise ValueError(f"请输入 1 到 {MAX_CHARS} 个字符，不能全为空白或包含 NUL")
     if topic == PLAY and data.strip() not in CLIPS:
         raise ValueError("未知录音，可用名称为 " + ", ".join(CLIPS))
-    if topic == VOLUME and not re.fullmatch(r"100|[0-9]{1,2}", data.strip()):
-        raise ValueError("音量必须是 0 到 100 的整数")
+    if topic == VOLUME and (not re.fullmatch(r"[0-9]{1,3}", data.strip())
+                            or int(data.strip()) > MAX_VOLUME):
+        raise ValueError(f"音量必须是 0 到 {MAX_VOLUME} 的整数")
     return data.strip()
+
+
+def amplify_pcm16(data, gain):
+    """保持普通音量逐字节不变，增益时对接近满幅的峰值软限幅。"""
+    if gain <= 1:
+        return data
+    import numpy as np
+
+    samples = np.frombuffer(data, dtype="<i2").astype(np.float32) * gain
+    knee = 0.85 * 32767
+    room = 32767 - knee
+    peaks = np.abs(samples) > knee
+    values = samples[peaks]
+    samples[peaks] = np.sign(values) * (knee + room * np.tanh((np.abs(values) - knee) / room))
+    return np.rint(samples).astype("<i2").tobytes()
 
 
 def load_voice(chinese):
@@ -63,6 +81,7 @@ class Speaker:
         self.device = device
         self.audio_dir = audio_dir
         self.basic = basic
+        self.gain = 1.0
         for program in [self.player[0]] + (["espeak-ng"] if basic else []):
             if not shutil.which(program):
                 raise RuntimeError(f"找不到 {program}，请按 tools/README.md 安装播放依赖")
@@ -71,7 +90,9 @@ class Speaker:
 
     def volume(self, value):
         level = int(check(VOLUME, value))
-        percent = f"{level}%"
+        # 硬件最多 100%，超过部分只作用于本服务的音频。
+        percent = f"{min(level, 100)}%"
+        target_gain = max(1.0, level / 100)
         if self.sink:
             commands = [["pactl", "set-sink-volume", self.sink, percent]]
         elif self.device == DEVICE:
@@ -81,9 +102,11 @@ class Speaker:
                         mixer + ["PCM,0", percent, "unmute" if level else "mute"]]
         else:
             raise ValueError("自定义 ALSA 设备未指定混音器，不更改音量")
+        self.gain = min(self.gain, target_gain)
         for command in commands:
             subprocess.run(command, check=True, timeout=3)
-        print(f"音量已设置为 {percent}", flush=True)
+        self.gain = target_gain
+        print(f"目标音量 {level}%，混音器 {percent}，软件增益 {self.gain:.2f}×", flush=True)
 
     def synthesize(self, text, wav):
         lang = "zh" if re.search(r"[\u3400-\u9fff]", text) else "en"
@@ -109,20 +132,46 @@ class Speaker:
             stream.setparams((1, 2, audio.sample_rate, 0, "NONE", ""))
             stream.writeframes((samples * 32767).astype("<i2").tobytes())
 
+    def _stream(self, wav):
+        # 分块取最新增益，使播放中的录音也能跟随滑块。原文件不变。
+        with wave.open(str(wav), "rb") as stream:
+            if stream.getsampwidth() != 2 or stream.getcomptype() != "NONE":
+                raise ValueError("仅支持 16 位 PCM WAV")
+            rate, channels = stream.getframerate(), stream.getnchannels()
+            if self.sink:
+                fmt = ["--raw", "--format=s16le", f"--rate={rate}", f"--channels={channels}"]
+            else:
+                fmt = ["-t", "raw", "-f", "S16_LE", "-r", str(rate), "-c", str(channels),
+                       "--buffer-time=100000"]
+            with subprocess.Popen(self.player + fmt, stdin=subprocess.PIPE) as player:
+                timer = Timer(90, player.kill)
+                timer.start()
+                try:
+                    with player.stdin as pipe:
+                        while True:
+                            block = stream.readframes(max(1, rate // 50))
+                            if not block:
+                                break
+                            pipe.write(amplify_pcm16(block, self.gain))
+                    if player.wait():
+                        raise subprocess.CalledProcessError(player.returncode, player.args)
+                finally:
+                    timer.cancel()
+
     def play(self, topic, data, address=None):
         if topic == PLAY:
             # 话题只能选择本地录音名，不能指定文件路径。
             wav = self.audio_dir / CLIPS[data]
             if not wav.is_file():
                 raise FileNotFoundError(wav)
-            subprocess.run(self.player + [str(wav)], check=True, timeout=90)
+            self._stream(wav)
             return
         with tempfile.TemporaryDirectory() as directory:
             wav = Path(directory) / "speech.wav"
             self.synthesize(data, wav)
             if address and address != usb_address():
                 raise RuntimeError("合成期间音响已拔出")
-            subprocess.run(self.player + [str(wav)], check=True, timeout=90)
+            self._stream(wav)
 
 
 def usb_address():
@@ -189,7 +238,7 @@ class UsbMixer:
                 if address == self.address:
                     self.announced = True
                     print("MCP01 就绪提示播放完成", flush=True)
-        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        except (OSError, RuntimeError, ValueError, wave.Error, EOFError, subprocess.SubprocessError) as error:
             print(f"就绪提示失败，将重试。{error}", file=sys.stderr)
             self.retry = time.monotonic() + 5
         finally:
@@ -206,6 +255,10 @@ def serve(speaker, level=None, prompt=None):
     pending = Queue(maxsize=4)
     usb = UsbMixer(speaker, level, prompt) if not speaker.sink and speaker.device == DEVICE else None
     if usb:
+        if os.environ.get("HELLOGO2_QUIET_START") == "1":
+            # 更新服务时只跳过本次启动提示，后续拔插仍正常播报。
+            usb.address = usb_address()
+            usb.announced = usb.address is not None
         if not usb.refresh():
             print("等待 MCP01 接入，DDS 继续监听", flush=True)
     elif level is not None:
@@ -256,23 +309,33 @@ def serve(speaker, level=None, prompt=None):
             try:
                 speaker.play(topic, data, address)
                 print(f"{topic} 播放完成", flush=True)
-            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            except (OSError, RuntimeError, ValueError, wave.Error, EOFError, subprocess.SubprocessError) as error:
                 print(f"播放失败，{error}", file=sys.stderr)
 
 
-def send(topic, data):
+def create_publisher(topic):
     from unitree_sdk2py.core.channel import ChannelPublisher
     from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
 
-    message = String_(check(topic, data))
     publisher = ChannelPublisher(topic, String_)
     publisher.Init()
+    return publisher
+
+
+def send(topic, data, publisher=None):
+    from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
+
+    message = String_(check(topic, data))
+    own_publisher = publisher is None
+    if own_publisher:
+        publisher = create_publisher(topic)
     try:
         if not publisher.Write(message, 3.0):
             raise RuntimeError("发送失败，请检查服务是否启动、网卡和 DDS 域是否正确")
         print(f"已发送到 {topic}")
     finally:
-        publisher.Close()
+        if own_publisher:
+            publisher.Close()
 
 
 def main():
@@ -292,9 +355,9 @@ def main():
         output.add_argument("--sink", help="改用桌面 PulseAudio 的指定输出名称")
         cmd.add_argument("--basic", action="store_true", help="改用轻量的 eSpeak NG")
     server.add_argument("--audio-dir", type=Path, default=ROOT / "Audio", help="录音目录")
-    server.add_argument("--volume", help="启动音量 0 到 100，默认保持不变")
+    server.add_argument("--volume", help="启动音量 0 到 200，默认保持不变")
     server.add_argument("--ready-volume", help="MCP01 接入提示音量，需同时指定 --volume")
-    volume.add_argument("level", help="音量 0 到 100")
+    volume.add_argument("level", help="音量 0 到 200")
     sender.add_argument("text", help="要说的文字")
     clip.add_argument("name", choices=CLIPS)
     test.add_argument("text", nargs="?", default="Hello! I'm your robot dog. Nice to meet you!")

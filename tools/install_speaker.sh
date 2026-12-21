@@ -6,9 +6,9 @@ interface=${1:-}
 volume=75
 if (( $# )); then shift; fi
 if (( $# )) && [[ $1 != --print ]]; then volume=$1; shift; fi
-if [[ ! $interface =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ || ! $volume =~ ^([0-9]{1,2}|100)$ ||
+if [[ ! $interface =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ || ! $volume =~ ^([0-9]{1,2}|1[0-9]{2}|200)$ ||
       $# -gt 1 || ( $# -eq 1 && $1 != --print ) ]]; then
-    echo "用法：bash tools/install_speaker.sh 网卡 [音量 0-100] [--print]" >&2
+    echo "用法：bash tools/install_speaker.sh 网卡 [音量 0-200] [--print]" >&2
     exit 2
 fi
 if [[ $EUID == 0 || $PWD == *$'\n'* || $PWD == *%* ]]; then

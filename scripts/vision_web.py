@@ -45,7 +45,7 @@ def main():
             while not stop.is_set():
                 if camera.error:
                     raise RuntimeError(f"相机或 YOLO 推理失败，{camera.error}") from camera.error
-                scene = camera.scene
+                scene = camera.display_scene
                 status = camera.warning or ("数据正常" if scene else "等待实时画面")
                 web.latest = (Inputs(scene=scene), status, "只读", args.interface)
                 stop.wait(0.03)

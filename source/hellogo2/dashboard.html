@@ -115,6 +115,8 @@ html[lang="en"] .info b{font-size:16px}
 @media(max-width:370px){#link span{display:none}.tabs a{font-size:13px;padding:7px 3px}}
 
 html[data-speaker="off"] .testOnly{display:none}
+html[data-speaker="volume"] #speaker .settings{display:block;max-width:580px}
+html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none}
 #speaker{grid-column:1/-1;scroll-margin:16px}
 #speaker p{color:var(--muted);line-height:1.55;font-size:13px;margin:7px 0}
 #speaker .settings{display:grid;gap:25px;grid-template-columns:1.35fr 1fr 1fr;margin-top:19px}
@@ -156,11 +158,11 @@ html[data-speaker="off"] .testOnly{display:none}
    <h2><span data-i18n="greeting">让 Go2 和你打招呼</span></h2>
    <ol>
     <li><strong data-i18n="prepare">先请老师准备场地</strong><p data-i18n="prepareText">让 Go2 在空旷处站稳。由老师操作手柄，确认可以独立停止机器人，再启动手势互动程序。</p></li>
-    <li><strong data-i18n="hold">单独按住 L1 一秒</strong><p data-i18n="holdText">先松开所有按键，让两个摇杆回到中心。看到“原厂手动”后按住 L1，互动期间保持按住，别碰其他键或摇杆。</p></li>
+    <li><strong data-i18n="hold">长按 L1 一秒进入互动</strong><p data-i18n="holdText">运行 main.py 时，先松开所有按键，让摇杆回中。单独长按 L1 一秒，看到“手势互动中”后松手。PC2 会提示“Gesture mode on”。松手后互动和已加载的轨迹会继续。</p></li>
     <li><strong data-i18n="face">面向相机，张开一只手</strong><p data-i18n="faceText">一次一人，在老师划定的位置举手。监控页显示“有人靠近”后，让手掌留在画面中的蓝框内，保持约半秒。</p></li>
     <li><strong data-i18n="response">看回应，再放下手</strong><p data-i18n="responseText">等 Go2 完成动作，放下手让识别结果回到“无”，再做下一次手势。</p></li>
    </ol>
-   <p class="warning"><strong data-i18n="finish">结束互动</strong> <span data-i18n="finishText">让摇杆回中，再松开 L1 请求停车。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。</span></p>
+   <p class="warning"><strong data-i18n="finish">结束互动</strong> <span data-i18n="finishText">再按一次 L1 请求停车并退出。PC2 会提示“Gesture mode off”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。</span></p>
   </article>
   <div class="guide-grid" style="grid-template-columns:1fr">
    <article>
@@ -173,7 +175,7 @@ html[data-speaker="off"] .testOnly{display:none}
    </article>
    <article>
     <h2><span data-i18n="driving">用手柄驾驶</span></h2>
-    <p data-i18n="drivingText">启动驾驶程序，按上面的方式接管。显示“SDK 手动”后，保持按住 L1，轻推摇杆。</p>
+    <p data-i18n="drivingText">运行 drive.py 时，摇杆回中后单独长按 L1 一秒。驾驶期间全程按住 L1，先回中再松手停车。</p>
     <div class="reading"><span data-i18n="left">左摇杆</span><span data-i18n="directions">前进、后退、左右平移</span></div>
     <div class="reading"><span data-i18n="rightPush">右摇杆左右推</span><span data-i18n="turns">向左、向右转</span></div>
     <p class="warning" data-i18n="driveWarning">若测距或手柄数据异常，先回中、松开 L1，让老师检查仪表盘，再重新接管。</p>
@@ -244,7 +246,7 @@ html[data-speaker="off"] .testOnly{display:none}
   </div>
   <div>
    <label for="volume"><output id="level" for="volume">20%</output><span data-i18n="volume"></span></label>
-   <div class="row"><input id="volume" type="range" min="0" max="100" value="20"><button type="button" id="apply" data-i18n="apply" disabled></button><button type="button" id="mute" class="secondary" data-i18n="mute" disabled></button></div>
+   <div class="row"><input id="volume" type="range" min="0" max="200" value="20" disabled><button type="button" id="mute" class="secondary" data-i18n="mute" disabled></button></div>
    <p data-i18n="volumeHint"></p>
   </div>
  </div>
@@ -267,6 +269,12 @@ const msg=value=>translateMessage(value,localeIndex);
 const tickClock=()=>put('clock',new Date().toLocaleTimeString(locales[localeIndex],{hourCycle:'h23'}));
 const guide=location.pathname==='/guide';
 const testing=document.documentElement.dataset.speaker==='on';
+const promptVolume=document.documentElement.dataset.speaker==='volume';
+if(promptVolume){
+ document.querySelector('#speaker h2 span').dataset.i18n='voiceTitle';
+ document.querySelector('#speaker p').dataset.i18n='voiceHint';
+ document.querySelector('footer span:last-child').dataset.i18n='volumeFooter';
+}
 if(testing){
  document.querySelector('footer span:last-child').dataset.i18n='testFooter';
 }
@@ -322,9 +330,9 @@ function camera(c){
  $('near').style.color=c?.near?'#c96100':'';
  put('gesture',!c?null:vision?Math.round(c.inference_ms)+' ms':c.has_gestures===false?t('unavailable'):t(c.gesture||'none'));
  if(!c){stamp='';return}
+ put('fps',c.held?t('lastFrame'):c.fps.toFixed(1)+' FPS');
  if(!c.image)return;
  stamp=c.stamp;
- put('fps',c.fps.toFixed(1)+' FPS');
  const img=$('image');
  img.onload=()=>{
   fit();
@@ -343,8 +351,8 @@ function camera(c){
 function update(d){
  latest=d;
  const s=d.sport,p=d.pad;
- const status=d.lost?t('lost'):msg(d.status);
- const live=guide?d.streaming:!!d.camera;
+ const status=d.lost?t('lost'):(d.interacting?t('interactionOn')+' · ':'')+msg(d.status);
+ const live=guide?d.streaming:!!d.camera&&!d.camera.held;
  $('link').classList.toggle('ok',vision?live:s?.error===0);
  put('connection',vision?t(live?'cameraLive':'cameraOffline'):
      !s?t('offline'):s.error?t('error')+' '+s.error:t('online'));
@@ -389,8 +397,28 @@ function speakerFeedback(key,state=''){
  result.dataset.state=state;
  result.textContent=t(key);
 }
-function enableSpeaker(enabled){
- for(const button of document.querySelectorAll('#speaker button'))button.disabled=!enabled;
+let volumePending=null,volumeSending=false,lastSend=0,volumeTimer;
+let requestNumber=0;
+function enablePlayback(enabled){
+ $('say').disabled=$('play').disabled=!enabled;
+}
+async function flushVolume(){
+ if(volumeSending || volumePending===null)return;
+ const value=volumePending;
+ volumePending=null;
+ volumeSending=true;
+ lastSend=performance.now();
+ try{await sendAudio('volume',value)}
+ finally{
+  volumeSending=false;
+  if(volumePending!==null)queueVolume(volumePending,true);
+ }
+}
+function queueVolume(value,final=false){
+ volumePending=value;
+ clearTimeout(volumeTimer);
+ const delay=final?0:Math.max(0,100-(performance.now()-lastSend));
+ volumeTimer=setTimeout(flushVolume,delay);
 }
 async function setupSpeaker(){
  try{
@@ -400,35 +428,45 @@ async function setupSpeaker(){
   $('access').hidden=!config.needsCode;
   $('speech').maxLength=config.limit;
   for(const name of config.clips)$('clip').add(new Option(name,name));
-  enableSpeaker(true);
+  enablePlayback(true);
+  $('volume').disabled=$('mute').disabled=false;
  }catch{speakerFeedback('speakerUnavailable','error')}
 }
 async function sendAudio(action,value){
  const code=$('accessCode').value.trim();
  if(!$('access').hidden&&!code){speakerFeedback('invalidCode','error');$('accessCode').focus();return}
  if(!value.trim()){speakerFeedback('invalidAudio','error');return}
- enableSpeaker(false);
+ if(action!=='volume')enablePlayback(false);
+ const request=++requestNumber;
  speakerFeedback('sending');
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),7000);
  try{
   const result=await fetch('/api/speaker',{method:'POST',signal:abort.signal,
    headers:{'Content-Type':'application/json','X-Speaker-Code':code},
    body:JSON.stringify({action,value})});
+  if(request!==requestNumber)return;
   if(result.status===204){
    speakerFeedback(action==='volume'?'volumeSent':'audioSent','sent');
   }else{
    const errors={400:'invalidAudio',403:'invalidCode',429:'speakerBusy',503:'speakerUnavailable'};
    speakerFeedback(errors[result.status]||'speakerUnknown','error');
   }
- }catch{speakerFeedback('speakerUnknown','error')}
- finally{clearTimeout(timer);enableSpeaker(true)}
+ }catch{if(request===requestNumber)speakerFeedback('speakerUnknown','error')}
+ finally{clearTimeout(timer);if(action!=='volume')enablePlayback(true)}
 }
-if(testing&&!guide){
- $('volume').oninput=()=>put('level',$('volume').value+'%');
+if((testing||promptVolume)&&!guide){
+ $('volume').oninput=()=>{
+  put('level',$('volume').value+'%');
+  queueVolume($('volume').value);
+ };
+ $('volume').onchange=()=>{if(volumePending!==null)queueVolume($('volume').value,true)};
  $('say').onclick=()=>sendAudio('say',$('speech').value);
  $('play').onclick=()=>sendAudio('play',$('clip').value);
- $('apply').onclick=()=>sendAudio('volume',$('volume').value);
- $('mute').onclick=()=>sendAudio('volume','0');
+ $('mute').onclick=()=>{
+  $('volume').value=0;
+  put('level','0%');
+  queueVolume('0',true);
+ };
  setupSpeaker();
 }
 let savedLanguage;

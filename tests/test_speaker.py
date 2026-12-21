@@ -7,7 +7,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, call, patch
 
-from tools.speaker import CLIPS, MAX_CHARS, PLAY, SAY, VOLUME, Speaker, UsbMixer, check
+from tools.speaker import CLIPS, MAX_CHARS, PLAY, SAY, VOLUME, Speaker, UsbMixer, amplify_pcm16, check
 
 
 class SpeakerTests(unittest.TestCase):
@@ -21,10 +21,28 @@ class SpeakerTests(unittest.TestCase):
         for value in ("", " ", "Hi\0", "a" * (MAX_CHARS + 1)):
             with self.assertRaises(ValueError):
                 check(SAY, value)
-        for value in ("-1", "101", "75%", "3.5", "1; echo x"):
+        for value in ("-1", "201", "300", "75%", "3.5", "1; echo x"):
             with self.assertRaises(ValueError):
                 check(VOLUME, value)
-        self.assertEqual(check(VOLUME, "100"), "100")
+        for value in ("100", "101", "150", "200"):
+            self.assertEqual(check(VOLUME, value), value)
+
+    @patch("tools.speaker.subprocess.run")
+    def test_boost(self, run):
+        import struct
+        raw = struct.pack("<5h", 0, 5000, -5000, 32767, -32768)
+        with redirect_stdout(io.StringIO()):
+            self.speaker.volume("200")
+            self.assertEqual(run.call_args_list[-1].args[0][-2:], ["100%", "unmute"])
+            boosted = amplify_pcm16(raw, self.speaker.gain)
+            self.assertEqual(struct.unpack("<5h", boosted), (0, 10000, -10000, 32767, -32767))
+            self.speaker.volume("100")
+            self.assertEqual(amplify_pcm16(raw, self.speaker.gain), raw)
+            self.speaker.volume("150")
+            self.assertEqual(self.speaker.gain, 1.5)
+            self.speaker.volume("0")
+            self.assertEqual(self.speaker.gain, 1.0)
+
 
     @patch("tools.speaker.subprocess.run")
     def test_volume(self, run):
@@ -42,16 +60,17 @@ class SpeakerTests(unittest.TestCase):
     @patch("tools.speaker.subprocess.run")
     def test_text_only_on_stdin(self, run):
         text = "--help $(echo hello)"
-        self.speaker.play(SAY, text)
-        synth, player = run.call_args_list
+        with patch.object(self.speaker, "_stream") as stream:
+            self.speaker.play(SAY, text)
+        synth = run.call_args
         self.assertEqual(synth.kwargs["input"], text.encode())
         self.assertNotIn(text, synth.args[0])
         self.assertIn("en-us", synth.args[0])
-        self.assertEqual(player.args[0][-1], synth.args[0][-1])
-        self.assertFalse(Path(player.args[0][-1]).exists())
+        self.assertEqual(str(stream.call_args.args[0]), synth.args[0][-1])
+        self.assertFalse(stream.call_args.args[0].exists())
 
-    @patch("tools.speaker.subprocess.run")
-    def test_clip_allowlist(self, run):
+    @patch.object(Speaker, "_stream")
+    def test_clip_allowlist(self, stream):
         with tempfile.TemporaryDirectory() as folder:
             self.speaker.audio_dir = Path(folder)
             with self.assertRaises(ValueError):
@@ -61,7 +80,7 @@ class SpeakerTests(unittest.TestCase):
             path = Path(folder) / CLIPS["Hello"]
             path.touch()
             self.speaker.play(PLAY, "Hello")
-            self.assertEqual(run.call_args.args[0][-1], str(path))
+            stream.assert_called_once_with(path)
 
 
 @patch("tools.speaker.usb_address")

@@ -1,6 +1,11 @@
 // 本地语言表。每行依次为简体中文、繁體中文、English。
 const locales = ['zh-CN', 'zh-TW', 'en'];
 const labels = {
+ interactionOn: ['手势互动中 · 再按 L1 退出','手勢互動中 · 再按 L1 退出','Gesture mode on · Press L1 to exit'],
+ voiceTitle: ['语音提示音量','語音提示音量','Voice prompt volume'],
+ voiceHint: ['进入和退出互动时，PC2 会播放英文提示。调节音量也会影响该音响的其他声音。','進入和退出互動時，PC2 會播放英文提示。調整音量也會影響此喇叭的其他聲音。','PC2 announces when gesture mode starts or ends. Volume changes also affect other audio on this speaker.'],
+ volumeFooter: ['手柄切换模式 · 网页调音量','手把切換模式 · 網頁調音量','Controller for mode changes · Web volume control'],
+ lastFrame: ['上一帧 · 正在重试','上一幀 · 正在重試','Last frame · Retrying…'],
  viaState: ['状态帧读数','狀態訊息讀數','State feed'],
  testControllerNotice: [
   '测试模式，手柄原厂功能仍有效',
@@ -9,12 +14,12 @@ const labels = {
  ],
  testFooter: ['只读取机器人状态 · 可控制音响','僅讀取機器人狀態 · 可控制音響','Robot monitoring · Speaker controls'],
  program_test: [
-  '手柄只用于显示输入，原厂按键仍有效。网页只向 PC2 音响发送指令。下方的运动说明仅适用于单独启动的控制程序。',
-  '手把僅用於顯示輸入，原廠按鍵仍有效。網頁只向 PC2 音響傳送指令。下方的運動說明僅適用於另外啟動的控制程式。',
-  'This page only sends speaker requests to PC2. The controller still operates Go2 directly. The movement instructions below apply only to separate control programs.'
+  'web_test.py 无需按 L1。页面只显示手柄输入，原厂按键仍有效。网页只向 PC2 音响发送指令。下方的运动说明仅适用于单独启动的控制程序。',
+  'web_test.py 不需要按 L1。頁面只顯示手把輸入，原廠按鍵仍有效。網頁只向 PC2 音響傳送指令。下方的運動說明僅適用於另外啟動的控制程式。',
+  'You do not need to hold L1 in web_test.py. This page only sends speaker requests to PC2. The controller still operates Go2 directly. The movement instructions below apply only to separate control programs.'
  ],
  speaker: ['音响','音響','Speaker'],
- speakerHint: ['声音从 PC2 的音响播放。建议先应用 20% 音量，再点击朗读。','聲音從 PC2 的音響播放。建議先套用 20% 音量，再按朗讀。','Audio plays on the PC2 speaker. Apply 20% volume before your first test.'],
+ speakerHint: ['声音从 PC2 的音响播放。首次试音建议从低音量开始。','聲音從 PC2 的音響播放。首次試音建議從低音量開始。','Audio plays on the PC2 speaker. Start at a low volume.'],
  accessCode: ['输入启动网页的终端显示的测试码','輸入啟動網頁的終端機顯示的測試碼','Enter the speaker code shown in the server terminal'],
  speech: ['朗读文字','朗讀文字','Text to speech'],
  speak: ['朗读','朗讀','Speak'],
@@ -23,9 +28,8 @@ const labels = {
  playClip: ['播放','播放','Play'],
  clipHint: ['PC2 需备有对应的 WAV 录音。','PC2 需備有對應的 WAV 錄音。','The selected WAV file must be on PC2.'],
  volume: ['目标音量','目標音量','Target volume'],
- apply: ['应用','套用','Apply'],
  mute: ['静音','靜音','Mute'],
- volumeHint: ['滑块显示待设置值，点击应用后生效。','滑桿顯示待設定值，按套用後生效。','The slider shows the requested level. Click Apply to send it.'],
+ volumeHint: ['拖动即生效。超过 100% 使用软件增益，最高 200%。','拖曳即生效。超過 100% 使用軟體增益，最高 200%。','Drag to adjust immediately. Above 100%, software gain boosts audio up to 200%.'],
  speakerIdle: ['尚未发送音响指令。','尚未傳送音響指令。','No speaker commands sent yet.'],
  invalidCode: ['请检查终端显示的测试码和访问地址。','請檢查終端機顯示的測試碼和存取網址。','Check the speaker code and the address in your browser.'],
  invalidAudio: ['请检查文字、录音名称或音量。','請檢查文字、錄音名稱或音量。','Check the text, clip name or volume.'],
@@ -89,11 +93,11 @@ const labels = {
   '讓 Go2 在空曠處站穩。由老師操作手把，確認能獨立停止機器人，再啟動手勢互動程式。',
   'Have Go2 stand still in an open area. Your teacher should hold the controller and check that they can stop Go2 independently before starting gesture mode.'
  ],
- hold: ['单独按住 L1 一秒','單獨按住 L1 一秒','Hold only L1 for one second'],
+ hold: ['长按 L1 一秒进入互动','長按 L1 一秒進入互動','Hold L1 for one second to enter gesture mode'],
  holdText: [
-  '先松开所有按键，让两个摇杆回到中心。看到“原厂手动”后按住 L1，互动期间保持按住，别碰其他键或摇杆。',
-  '先放開所有按鍵，讓兩支搖桿回到中央。看到「原廠手動」後按住 L1，互動期間保持按住，別碰其他按鍵或搖桿。',
-  'Release all buttons and center both sticks. When you see “Manual control”, press and hold L1. Keep holding it throughout the interaction and leave the sticks and other buttons alone.'
+  '运行 main.py 时，先松开所有按键，让摇杆回中。单独长按 L1 一秒，看到“手势互动中”后松手。PC2 会提示“Gesture mode on”。松手后互动和已加载的轨迹会继续。',
+  '執行 main.py 時，先放開所有按鍵，讓搖桿回到中央。單獨長按 L1 一秒，看到「手勢互動中」後放手。PC2 會提示「Gesture mode on」。放手後互動與已載入的路徑會繼續。',
+  'In main.py, release all buttons and center the sticks. Hold only L1 for one second. Release it when the dashboard shows “Gesture mode on”. PC2 announces the change. Interaction and any loaded route continue after release.'
  ],
  face: ['面向相机，张开一只手','面向相機，張開一隻手','Face the camera and open one hand'],
  faceText: [
@@ -109,9 +113,9 @@ const labels = {
  ],
  finish: ['结束互动','結束互動','Ending the interaction'],
  finishText: [
-  '让摇杆回中，再松开 L1 请求停车。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。',
-  '讓搖桿回到中央，再放開 L1 要求停止。確認動作結束且控制權已交回手把後再靠近。關閉網頁不會停止機器人。',
-  'Center both sticks, then release L1 to request a stop. Wait until the action ends and the controller has control again before approaching. Closing this page will not stop the robot.'
+  '再按一次 L1 请求停车并退出。PC2 会提示“Gesture mode off”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。',
+  '再按一次 L1 要求停止並退出。PC2 會提示「Gesture mode off」。確認動作結束且控制權已交回手把後再靠近。關閉網頁不會停止機器人。',
+  'Press L1 again to request a stop and exit. PC2 announces “Gesture mode off”. Wait for the action to finish and control to return to the controller before approaching. Closing this page will not stop the robot.'
  ],
  gestures: ['手势与动作','手勢與動作','Gestures and actions'],
  openPalm: ['单手张开，掌心向前','單手張開，掌心向前','Show one open palm'],
@@ -125,9 +129,9 @@ const labels = {
  danceOff: ['舞蹈已关闭。只有老师在互动命令后加上 --dance 才会启用。','舞蹈已關閉。只有老師在互動指令後加上 --dance 才會啟用。','Dancing is off. Teachers can enable it by adding --dance to the gesture mode command.'],
  driving: ['用手柄驾驶','用手把駕駛','Drive with the controller'],
  drivingText: [
-  '启动驾驶程序，按上面的方式接管。显示“SDK 手动”后，保持按住 L1，轻推摇杆。',
-  '啟動駕駛程式，按照上方步驟接管。顯示「SDK 手動」後，保持按住 L1，輕推搖桿。',
-  'Start the driving program and take control as described above. When you see “SDK manual”, keep holding L1 and gently move the sticks.'
+  '运行 drive.py 时，摇杆回中后单独长按 L1 一秒。驾驶期间全程按住 L1，先回中再松手停车。',
+  '執行 drive.py 時，搖桿回到中央後單獨長按 L1 一秒。駕駛期間全程按住 L1，先回中再放手停車。',
+  'In drive.py, center the sticks and hold only L1 for one second. Keep holding L1 while driving. Center the sticks and release L1 to stop.'
  ],
  directions: ['前进、后退、左右平移','前進、後退、左右平移','Move forward, back or sideways'],
  rightPush: ['右摇杆左右推','右搖桿左右推','Move the right stick sideways'],
@@ -152,7 +156,7 @@ const labels = {
   '目前為唯讀監測。你可以查看辨識結果，Go2 不會根據手勢做動作。',
   'Monitoring only. You can see detections, but Go2 will not respond to gestures.'
  ],
- program_main: ['当前为手势互动。请由老师使用手柄接管，网页只显示信息。','目前為手勢互動。請由老師使用手把接管，網頁只顯示資訊。','Gesture mode. Your teacher operates the controller. This page is read-only.'],
+ program_main: ['由老师用手柄切换互动模式。网页可调节 PC2 音量。','由老師用手把切換互動模式。網頁可調整 PC2 音量。','Your teacher switches gesture mode with L1. Use the dashboard to adjust PC2 volume.'],
  program_drive: ['当前为低速驾驶。由手柄控制移动，手势不会触发动作。','目前為低速駕駛。由手把控制移動，手勢不會觸發動作。','Low-speed driving. Use the controller to move. Gestures will not trigger actions.'],
  program_vision: ['当前仅测试相机和 YOLO 行人检测，不读取手柄或控制机器人。','目前僅測試相機與 YOLO 行人偵測，不讀取手把或控制機器人。','Camera and YOLO test. This program only detects people. It neither reads the controller nor commands Go2.'],
  noService: ['未连接到服务，请先检查终端中的程序。','未連線到服務，請先檢查終端機中的程式。','Service unavailable. Check the program in the terminal.']
@@ -160,6 +164,7 @@ const labels = {
 
 // 只在网页翻译服务端消息，SDK 方法名、数值和按键名保持原样。
 const messages = {
+ '已退出手势互动':['已退出手勢互動','Gesture mode off'],
  '相机坏帧，正在重试':['相機影像損壞，正在重試','Damaged frame skipped. Retrying…'],
  '等待数据':['等待資料','Waiting for data'],
  '只读':['唯讀','Read only'],
