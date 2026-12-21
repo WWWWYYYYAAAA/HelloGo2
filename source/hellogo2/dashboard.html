@@ -84,6 +84,18 @@ main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-
 #guide .reading{margin-top:12px;padding-top:12px}
 #guide .reading span:last-child{color:#006ae3;font-weight:600;text-align:right}
 #guide code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
+#guide .gestures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gestures figure{margin:0;border-radius:16px;text-align:center;padding:12px 9px 14px;background:var(--tint)}
+.gestures .palm{--accent:#0068db;--tint:#edf5ff}
+.gestures .heart{--accent:#d72257;--tint:#fff0f4}
+.gestures .victory{--accent:#7040cf;--tint:#f4efff}
+.gestures .double-index{--accent:#007f70;--tint:#e7faf6}
+.gestures svg{display:block;width:100%;max-width:168px;height:auto;margin:0 auto 5px;fill:white;stroke:var(--accent);stroke-width:3}
+.gestures .detail{fill:none;stroke-width:2.2}
+.gestures .accent{fill:var(--accent);stroke:none}
+.gestures figcaption{font-size:13px;line-height:1.45;color:#42424a;text-wrap:balance}
+.gestures strong{display:block;color:var(--accent);font-size:16px;margin-bottom:3px}
+#guide #danceNote{margin-top:14px}
 #guide .commands{grid-column:1/-1}
 #guide .commands div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #guide .commands span{background:var(--bg);border-radius:12px;padding:13px 16px}
@@ -166,13 +178,50 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
    <p class="warning" data-i18n="clearanceText">前方距离不超过 0.40 米时，仍可进入互动、抬头和招手。请留出活动空间，避开前腿。</p>
    <p class="warning"><strong data-i18n="finish">结束互动</strong> <span data-i18n="finishText">松开后再单独长按 L1 一秒请求停车并退出。短按不会退出。音响会提示“Gesture mode off”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。</span></p>
   </article>
-  <div class="guide-grid" style="grid-template-columns:1fr">
+  <div class="guide-grid" style="grid-template-columns:minmax(0,1fr)">
    <article>
     <h2><span data-i18n="gestures">手势与动作</span></h2>
-    <div class="reading"><span data-i18n="openPalm">单手张开，掌心向前</span><span data-i18n="hello">打招呼</span></div>
-    <div class="reading"><span data-i18n="makeHeart">双手拇指和食指围成心形</span><span data-i18n="heart">比心</span></div>
-    <div class="reading"><span data-i18n="makeV">单手比 V</span><span data-i18n="dance1">舞蹈一</span></div>
-    <div class="reading"><span data-i18n="pointUp">双手食指同时向上</span><span data-i18n="dance2">舞蹈二</span></div>
+    <div class="gestures">
+     <figure class="palm">
+      <svg viewBox="0 0 160 100" aria-hidden="true">
+       <path d="M66 91c-1-7-5-10-10-16L36 51c-5-7 3-13 10-8l13 12-9-30c-2.7-9 8.4-12 11-4l8 23-1-30c-.4-9 11.4-9 12-.5l2 28 5-24c2-9 13-6 11 2.5l-4 25 9-17c4-8 14-3 10 5l-9 23c-1 14-2 20-9 28l-1 7Z"/>
+       <path class="detail" d="M59 55c11-3 20 3 22 14M68 53c8-5 18-5 25-1M72 82h17M35 32l-5-7m9-4-2-6m82 4 5-6m1 16 8-4"/>
+      </svg>
+      <figcaption><strong data-i18n="hello">打招呼</strong><span data-i18n="openPalm">单手张开，掌心向前</span></figcaption>
+     </figure>
+     <figure class="heart">
+      <svg viewBox="0 0 160 100" aria-hidden="true">
+       <g id="heart-hand">
+        <path d="M13 65l12-12 5-18c1-5 5-9 10-12l14-8c6-3 11-2 16 2l9 10c4 6-2 13-8 9l-10-8-9 5c-7 5-8 12-2 19 5 6 14 11 26 18 7 4 4 13-4 12L47 75c-6-2-11 1-16 5l-3 3Z"/>
+        <path class="detail" d="M30 36l12-8c4-3 9 1 8 6M28 45l11-8c4-3 9 0 8 6M26 54l11-8c5-3 10 3 7 7l-5 5M47 75l-6-3"/>
+       </g>
+       <use href="#heart-hand" transform="translate(160 0) scale(-1 1)"/>
+       <path class="accent" d="M80 61C76 58 67 53 67 47c0-7 9-10 13-4 4-6 13-3 13 4 0 6-9 11-13 14Z"/>
+      </svg>
+      <figcaption><strong data-i18n="heart">比心</strong><span data-i18n="makeHeart">双手拇指和食指围成心形</span></figcaption>
+     </figure>
+     <figure class="victory">
+      <svg viewBox="0 0 160 100" aria-hidden="true">
+       <path d="M66 91c-1-8-8-12-11-20-3-7-1-13 4-19L45 20c-4-9 7-14 12-6l18 31 13-33c4-9 16-4 12 5L89 49c5-6 14-3 14 5 6-3 13 2 11 9l-3 10c-2 7-9 10-10 18Z"/>
+       <path d="M103 54l-4 10c-3 8-14 4-12-4l3-12M114 63l-3 8c-3 7-14 3-12-4l1-4"/>
+       <path d="M55 67c-3-7 0-14 6-16l10-3c4-1 9 1 12 4l7 6c5 5-2 13-9 9l-9-5-4 3"/>
+       <path class="detail" d="M79 67c-4 2-8 6-8 10m3 6h20M71 10l1 9m-9-5 3 6m13-6-2 6"/>
+      </svg>
+      <figcaption><strong data-i18n="dance1">舞蹈一</strong><span data-i18n="makeV">单手比 V</span></figcaption>
+     </figure>
+     <figure class="double-index">
+      <svg viewBox="0 0 160 100" aria-hidden="true">
+       <g id="point-hand">
+        <path d="M28 91l-1-8c-6-6-10-10-10-18v-9c0-5 4-8 9-6v-3c0-5 6-9 11-5 1-6 7-8 12-5V15c0-9 13-9 13 0v34c6-1 10 4 10 10v9c0 8-7 13-9 17l-1 6Z"/>
+        <path class="detail" d="M26 50v10c0 7 11 7 11 0V42m0 17c0 7 12 7 12 0V37M34 82h21"/>
+        <path d="M62 49c-7 0-15 3-20 8-6 5-1 13 6 10l9-4c-4 3-6 7-6 11"/>
+        <path class="detail" d="M34 29V10m-7 7 7-7 7 7"/>
+       </g>
+       <use href="#point-hand" transform="translate(160 0) scale(-1 1)"/>
+      </svg>
+      <figcaption><strong data-i18n="dance2">舞蹈二</strong><span data-i18n="pointUp">双手食指同时向上</span></figcaption>
+     </figure>
+    </div>
     <p id="danceNote" data-i18n="danceOff">正在检查舞蹈设置。</p>
    </article>
    <article>
