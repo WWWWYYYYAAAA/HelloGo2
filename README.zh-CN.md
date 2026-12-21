@@ -1,0 +1,55 @@
+# HelloGo2
+
+[English](README.md) · **简体中文**
+
+向 Go2 张开手掌，它会抬爪打招呼。HelloGo2 用 Python 和 [Unitree SDK2](https://github.com/unitreerobotics/unitree_sdk2_python) 高层运动服务连接前置相机、手势识别和手柄，无需 ROS。
+
+![九种手势与 Go2 动作的对应关系，图中叠加了人体框和手部关键点](docs/dashboard.zh-CN.png)
+
+*人物图像由 AI 生成，HelloGo2 离线识别手势。蓝框来自 YOLOv8n，MediaPipe 标出每只手的 21 个关键点。每格下方标注对应的 Go2 动作。*
+
+## 快速开始
+
+**没有机器狗**，运行 `python3 scripts/demo.py`，在终端观察从发现行人到抬爪打招呼的模拟过程。
+
+**连接 Go2**，直接使用 Ubuntu 20.04 自带的 Python 3.8 或 Ubuntu 22.04 自带的 Python 3.10。安装脚本会配置 Cyclone DDS、SDK2 和视觉模型，无需虚拟环境。
+
+```bash
+git clone --recurse-submodules https://github.com/WWWWYYYYAAAA/HelloGo2.git
+cd HelloGo2
+bash third_party/install.sh
+python3 scripts/web_test.py eth0
+```
+
+把 `eth0` 换成连接 Go2 的网卡名。在仓库根目录运行，一次只开一个脚本，按 Ctrl+C 退出。[安装脚本](third_party/README.md) 支持 x86_64 和 ARM64。ARM64 搭配 Python 3.8 时，手势识别需要另备兼容的 MediaPipe Tasks 包。
+
+## 在网页练习手势
+
+打开[实时看板](http://127.0.0.1:8080/)，单人面向相机，保持一个手势片刻，再放下手。YOLO 用蓝框标出行人，点击 **MediaPipe** 可显示或隐藏手部骨架。[交互指南](http://127.0.0.1:8080/guide) 里有九种手势的示意图。网页默认英文，可切换简体中文和繁體中文。
+
+`web_test.py` 显示相机、手势、手柄和机器狗状态，不发送运动指令。手柄原厂功能仍然有效。**音响**默认使用机身喇叭（0–10 档），可在网页切换到[外置喇叭](tools/README.md)（0–200%），或启动时加 `--speaker external`。
+
+| 用途 | 命令 |
+| --- | --- |
+| 本地显示相机画面，按 Q 退出 | `python3 scripts/camera.py eth0` |
+| 网页测试相机和 YOLO | `python3 scripts/vision_web.py eth0` |
+| 终端显示手柄按下和松开 | `python3 scripts/controller.py eth0` |
+| 检查测距、手柄和运动状态 | `python3 scripts/monitor.py eth0` |
+| 打开只读看板 | `python3 scripts/web.py eth0` |
+| 查询机身喇叭，不播放声音 | `python3 -m tools.builtin_speaker eth0` |
+
+## 真机互动
+
+**以下脚本会控制 Go2。** 请由老师先阅读[实机指南](docs/guide.md)，确认手柄可用、场地空旷、机器狗站稳。摇杆回中，松开所有按键。
+
+| 模式 | 命令 | 手柄操作 |
+| --- | --- | --- |
+| 手势互动 | `python3 scripts/main.py eth0` | 单独长按 L1 一秒后松开，再次长按退出。 |
+| 手势拍照 | `python3 scripts/capture.py eth0` | 同样用 L1 切换。确认抬头 5 秒后开始保存照片，手势不触发动作。 |
+| 低速驾驶 | `python3 scripts/drive.py eth0` | 全程按住 L1，摇杆回中后松开 L1 停车。 |
+
+`capture.py` 启动时会打印临时目录。每种手势保留最近 12 张 JPEG，每张照片都配有一份记录人体框和手部关键点的 JSON 文件。
+
+互动时有人靠近，Go2 会抬头。画面连续两秒无人后自动回正，仍保持互动。空闲时推杆立即切回原厂手动，回中且站稳半秒后恢复互动。前跳和前扑默认只预览。
+
+`main.py` 默认开启抬头和舞蹈，可分别加 `--no-look` 和 `--no-dance` 关闭。`--headless` 只关闭网页，不禁用动作。
