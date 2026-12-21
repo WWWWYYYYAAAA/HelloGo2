@@ -78,7 +78,7 @@ def main():
         camera = stack.enter_context(Camera(args.models, web=True, preview=True))
         print("测试模式不发送运动指令。手柄原厂功能仍然有效。", flush=True)
         while not stop.is_set():
-            status = camera.warning or "测试模式，手柄原厂功能仍有效"
+            status = camera.warning or "testControllerNotice"
             if camera.error:
                 status = f"视觉异常 {camera.error}"
             web.latest = (sensors.snapshot(camera.scene), status, "只读监测", args.interface)

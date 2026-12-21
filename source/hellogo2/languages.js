@@ -3,6 +3,11 @@ const locales = ['zh-CN', 'zh-TW', 'en'];
 const labels = {
  viaState: ['状态帧读数','狀態訊息讀數','State feed'],
  testTitle: ['设备测试','裝置測試','Device test'],
+ testControllerNotice: [
+  '测试模式，手柄原厂功能仍有效',
+  '測試模式，手把原廠功能仍有效',
+  'Test mode · Standard controller functions are still active'
+ ],
  testFooter: ['只读取机器人状态 · 可控制音响','僅讀取機器人狀態 · 可控制音響','Robot monitoring · Speaker controls'],
  program_test: [
   '当前是设备测试。手柄只用于显示输入，原厂按键仍有效。网页只向 PC2 音响发送指令。下方的运动说明仅适用于单独启动的控制程序。',
@@ -158,7 +163,6 @@ const labels = {
 const messages = {
  '相机坏帧，正在重试':['相機影像損壞，正在重試','Damaged frame skipped. Retrying…'],
  '设备测试':['裝置測試','Device test'],
- '测试模式，手柄原厂功能仍有效':['測試模式，手把原廠功能仍有效','Native controller functions are still active'],
  '等待数据':['等待資料','Waiting for data'],
  '只读':['唯讀','Read only'],
  '只读监测':['唯讀監測','Monitoring only'],
@@ -188,6 +192,10 @@ const messages = {
 };
 
 function translateMessage(text, index) {
+ // 兼容仍在发送旧版中文提示的测试服务。
+ if(text==='testControllerNotice' || text===labels.testControllerNotice[0]){
+  return labels.testControllerNotice[index];
+ }
  if(!text || index===0) return text;
  const translated=messages[text];
  if(translated) return translated[index-1];
