@@ -27,9 +27,9 @@ def demo():
     session = SportSession(Console(), clock=lambda: now)
     controller = Controller(session, [(ZERO, 10)], announce=print)
     print("离线演示 · 无网络连接")
-    for i in range(30):
+    for i in range(40):
         now = i / 10
-        pad = Pad(now, L1 if 1 <= i < 13 or i == 28 else 0)
+        pad = Pad(now, L1 if 1 <= i < 13 or 28 <= i <= 39 else 0)
         scene = Scene(now, i >= 16, "palm" if i >= 16 else "")
         old = controller.status
         controller.tick(now, Inputs(pad, 2.0, now, 0, now, scene))
@@ -139,7 +139,7 @@ def run(args):
                 if web:
                     web.interacting = controller.interacting
                 if status != last_status:
-                    detail = f"（当前 {inputs.distance:.2f} m）" if status.startswith("前方距离不足") else ""
+                    detail = f"（当前 {inputs.distance:.2f} m）" if status.startswith(("前方距离不足", "请保持周围空旷")) else ""
                     print(status + detail, flush=True)
                     last_status = status
             if web:

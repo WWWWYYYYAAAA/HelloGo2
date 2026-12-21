@@ -4,7 +4,7 @@ import struct
 import unittest
 from dataclasses import replace
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from source.hellogo2.control import Controller, L1, ZERO
 from source.hellogo2.dashboard import telemetry
@@ -20,7 +20,7 @@ class Go2Inputs(unittest.TestCase):
         self.addCleanup(clock.stop)
         self.sensors = Sensors()
         self.sport = Mock()
-        for method in ("SwitchJoystick", "StopMove", "Move", "Hello"):
+        for method in ("SwitchJoystick", "StopMove", "Move", "Hello", "Euler", "BalanceStand", "Heart", "Dance1", "Dance2"):
             getattr(self.sport, method).return_value = 0
         self.session = SportSession(self.sport, clock=lambda: self.now)
         self.ctrl = Controller(self.session, [(ZERO, 10)])
@@ -58,6 +58,10 @@ class Go2Inputs(unittest.TestCase):
     def test_toggle_after_idle(self):
         self.enter()
         self.frame(L1, direct=True)
+        self.frame(direct=True)
+        self.assertTrue(self.ctrl.interacting)
+        for _ in range(23):
+            self.frame(L1, direct=True)
         self.assertFalse(self.session.active)
         self.sport.SwitchJoystick.assert_called_with(True)
 
@@ -70,7 +74,8 @@ class Go2Inputs(unittest.TestCase):
         for _ in range(30):
             self.frame()
         self.assertTrue(self.ctrl.interacting)
-        self.frame(L1)
+        for _ in range(23):
+            self.frame(L1)
         self.assertFalse(self.session.active)
 
     def test_drive_never_continues_on_state_only(self):
@@ -148,8 +153,61 @@ class Go2Inputs(unittest.TestCase):
             self.frame(distance=distance)
             self.assertTrue(self.session.active)
         self.frame(distance=.40)
-        self.assertFalse(self.session.active)
+        self.assertTrue(self.ctrl.interacting and self.ctrl.blocked)
         self.assertEqual(self.frame(distance=math.inf).distance, .40)
-        for distance in (.400000006, .39, .0, -.2):
+        for distance in (.400000006, .39, .01):
             self.frame(distance=distance)
-            self.assertFalse(self.ctrl.ready)
+            self.assertTrue(self.ctrl.blocked)
+        self.frame(distance=0)
+        self.assertFalse(self.session.active)
+
+    def test_enter_and_exit_while_blocked(self):
+        say = self.ctrl.announce = Mock()
+        self.ctrl.look = True
+        self.frame(distance=.4)
+        for _ in range(65):
+            self.frame(L1, direct=True, distance=.4, gesture="palm")
+        self.assertTrue(self.ctrl.interacting)
+        self.assertTrue(self.ctrl.blocked)
+        self.sport.BalanceStand.assert_called_once()
+        self.sport.Euler.assert_any_call(0., -.15, 0.)
+        self.sport.Hello.assert_called_once()
+        self.sport.Move.assert_not_called()
+        self.assertEqual(say.call_args_list, [call("Gesture mode on."),
+                                              call("Please keep the area clear.")])
+        self.frame(direct=True, distance=.4)
+        for _ in range(23):
+            self.frame(L1, direct=True, distance=.4)
+        self.assertFalse(self.session.active)
+        say.assert_called_with("Gesture mode off.")
+
+    def test_clearance_jitter_and_fresh_gesture(self):
+        self.enter()
+        say = self.ctrl.announce = Mock()
+        self.ctrl.dance = True
+        for i in range(80):
+            self.frame(distance=.4 if i % 10 == 0 else .6, gesture="victory")
+        say.assert_called_once_with("Please keep the area clear.")
+        self.sport.Dance1.assert_not_called()
+        for _ in range(14):
+            self.frame(gesture="victory")
+        self.assertFalse(self.ctrl.blocked)
+        self.sport.Dance1.assert_not_called()
+        for _ in range(10):
+            self.frame(gesture="victory")
+        self.sport.Dance1.assert_called_once()
+        self.frame(distance=.3)
+        self.assertEqual(say.call_count, 2)
+        self.assertTrue(self.ctrl.interacting)
+        self.frame(flag=36, distance=.3)
+        self.assertFalse(self.session.active)
+
+    def test_nearby_does_not_interrupt_hello(self):
+        self.enter()
+        for _ in range(14):
+            self.frame(gesture="palm")
+        self.sport.Hello.assert_called_once()
+        self.sport.StopMove.reset_mock()
+        self.frame(distance=.35, code=1006)
+        self.sport.StopMove.assert_not_called()
+        self.assertTrue(self.ctrl.interacting)

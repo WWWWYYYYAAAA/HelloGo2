@@ -6,7 +6,7 @@ import time
 from dataclasses import replace
 from threading import Lock
 
-from .control import Inputs, Pad, ZERO
+from .control import Inputs, L1, Pad, ZERO
 
 
 class Sensors:
@@ -16,6 +16,7 @@ class Sensors:
         self.remote = None
         self.remote_tick = None
         self.require_remote = False
+        self.last_other = -math.inf
 
     def on_remote(self, msg):
         # 本机 Go2 关机时仍发布 LowState，但手柄字段全零，bit_flag 从 4 变为 36。
@@ -44,14 +45,20 @@ class Sensors:
             if not all(math.isfinite(x) and abs(x) <= 1 for x in axes):
                 self.remote = None
                 return
-            self.remote = Pad(time.monotonic(), keys, *axes, via_state=True,
+            now = time.monotonic()
+            if linked and keys & ~L1:
+                self.last_other = now
+            self.remote = Pad(now, keys, *axes, via_state=True,
                               linked=linked)
 
     def on_pad(self, msg):
         with self.lock:
             old = self.latest.pad
             changes = old.changes + int(old.keys != msg.keys) if old else 0
-            pad = Pad(time.monotonic(), msg.keys, msg.lx, msg.ly, msg.rx, msg.ry, changes)
+            now = time.monotonic()
+            if msg.keys & ~L1:
+                self.last_other = now
+            pad = Pad(now, msg.keys, msg.lx, msg.ly, msg.rx, msg.ry, changes)
             self.latest = replace(self.latest, pad=pad)
 
     def on_range(self, msg):
@@ -79,6 +86,8 @@ class Sensors:
             if remote and (not direct or now - direct.stamp > 0.30):
                 changes = direct.changes + int(direct.keys != remote.keys) if direct else 0
                 pad = replace(remote, changes=changes)
+            if pad and self.last_other > pad.last_other:
+                pad = replace(pad, last_other=self.last_other)
             return replace(self.latest, scene=scene, pad=pad, remote=remote)
 
     def subscribe(self, stack):
@@ -120,14 +129,17 @@ class SportSession:
         # 超时也可能已在机器人端生效，调用前就登记恢复责任。
         self.active = True
         self.call("SwitchJoystick", False)
+        self.stop()
+
+    def stop(self):
         self.call("StopMove")
+        self.moving = False
 
     def release(self):
         if not self.active:
             return
         try:
-            self.call("StopMove")
-            self.moving = False
+            self.stop()
             self.level()
         finally:
             # 即使停车 RPC 失败，也尝试归还手柄。
@@ -140,8 +152,7 @@ class SportSession:
             self.call("Move", *velocity)
             self.moving = True
         elif self.moving:
-            self.call("StopMove")
-            self.moving = False
+            self.stop()
 
     def look_up(self):
         self.call("BalanceStand")

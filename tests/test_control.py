@@ -52,11 +52,17 @@ class ControlTests(unittest.TestCase):
     def test_brief_release_between_ticks(self):
         self.arm()
         self.step(12, pad=Pad(1.2, L1, changes=2))
-        self.assertFalse(self.session.active)
+        self.assertTrue(self.session.active)
         self.sport.Move.assert_not_called()
+        for i in range(13, 21):
+            self.step(i, pad=Pad(i/10, L1, changes=2))
+        self.step(21, pad=Pad(2.1, L1, changes=4))
+        self.step(22, pad=Pad(2.2, L1, changes=4))
+        self.assertTrue(self.session.active)
+        self.assertEqual(self.control.exit_since, 2.1)
 
     def test_stale_or_fault_requires_rearming(self):
-        for fault in (dict(distance=0.4), dict(distance=math.nan), dict(pad=None),
+        for fault in (dict(distance=0), dict(distance=math.nan), dict(pad=None),
                       dict(pad=Pad(0, L1)), dict(pad=Pad(1.3, L1, math.inf)),
                       dict(range_stamp=0), dict(sport_stamp=0), dict(error=2),
                       dict(scene=None), dict(scene=Scene(0))):
@@ -111,7 +117,10 @@ class ControlTests(unittest.TestCase):
         self.sport.Heart.assert_called_once()
         self.step(88, 0)
         self.assertTrue(self.session.active)
-        self.step(89, L1)
+        for i in range(89, 99):
+            self.step(i, L1)
+            self.assertTrue(self.session.active)
+        self.step(99, L1)
         self.assertFalse(self.session.active)
 
     def test_interaction_toggle_and_voice(self):
@@ -131,8 +140,39 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(say.call_args_list, [call("Gesture mode on."), call("Gesture mode off.")])
         self.assertEqual(self.sport.SwitchJoystick.call_count, 2)
 
-    def test_quick_second_press_and_fault(self):
-        for reason in (dict(pad=Pad(1.4, 0, changes=3)), dict(scene=None), dict(distance=0.3)):
+    def test_short_press_does_not_exit(self):
+        self.control.announce = Mock()
+        self.arm()
+        self.step(12, 0)
+        self.step(13, pad=Pad(1.3, 0, changes=2))
+        for i in range(14, 22):
+            self.step(i, L1)
+        self.step(22, 0)
+        self.assertTrue(self.control.interacting)
+        self.control.announce.assert_called_once_with("Gesture mode on.")
+
+    def test_clearance_stops_route_without_leaving_interaction(self):
+        self.arm()
+        self.step(12, 0)
+        self.sport.Move.assert_called_once()
+        self.step(13, 0, distance=.40)
+        self.assertTrue(self.control.interacting)
+        self.assertEqual(self.sport.method_calls[-1], call.StopMove())
+        for i in range(14, 54):
+            self.step(i, 0)
+        self.assertFalse(self.control.blocked)
+        self.sport.Move.assert_called_once()
+        self.assertTrue(self.session.active)
+
+    def test_drive_requires_clearance(self):
+        self.control.drive = True
+        self.arm()
+        self.step(12, distance=.4)
+        self.assertFalse(self.session.active)
+
+    def test_faults_still_cancel(self):
+        for reason in (dict(pad=Pad(1.4, 0, changes=3, last_other=1.35)), dict(scene=None),
+                       dict(distance=-.1), dict(error=1)):
             with self.subTest(reason=reason):
                 self.setUp()
                 self.control.announce = Mock()

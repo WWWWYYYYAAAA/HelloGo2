@@ -1,7 +1,7 @@
 // 本地语言表。每行依次为简体中文、繁體中文、English。
 const locales = ['zh-CN', 'zh-TW', 'en'];
 const labels = {
- interactionOn: ['手势互动中 · 再按 L1 退出','手勢互動中 · 再按 L1 退出','Gesture mode on · Press L1 to exit'],
+ interactionOn: ['手势互动中 · 再长按 L1 一秒退出','手勢互動中 · 再長按 L1 一秒退出','Gesture mode on · Hold L1 for 1s to exit'],
  voiceTitle: ['语音提示音量','語音提示音量','Voice prompt volume'],
  voiceHint: ['进入和退出互动时，PC2 会播放英文提示。调节音量也会影响该音响的其他声音。','進入和退出互動時，PC2 會播放英文提示。調整音量也會影響此喇叭的其他聲音。','PC2 announces when gesture mode starts or ends. Volume changes also affect other audio on this speaker.'],
  volumeFooter: ['手柄切换模式 · 网页调音量','手把切換模式 · 網頁調音量','Controller for mode changes · Web volume control'],
@@ -113,11 +113,16 @@ const labels = {
   '等 Go2 完成動作，放下手讓辨識結果回到「無」，再做下一個手勢。',
   'Let Go2 finish the action. Then lower your hand and wait until the gesture reads “None” before trying another one.'
  ],
+ clearanceText: [
+  '前方距离不超过 0.40 米时，仍可进入互动、抬头和招手。听到 “Please keep the area clear.” 时，请留出活动空间，避开前腿。',
+  '前方距離不超過 0.40 公尺時，仍可進入互動、抬頭和揮手。聽到 “Please keep the area clear.” 時，請留出活動空間，避開前腿。',
+  'At 0.40 m or closer, gesture mode, looking up and waving remain available. When you hear “Please keep the area clear,” make room and stay away from the front legs.'
+ ],
  finish: ['结束互动','結束互動','Ending the interaction'],
  finishText: [
-  '再按一次 L1 请求停车并退出。PC2 会提示“Gesture mode off”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。',
-  '再按一次 L1 要求停止並退出。PC2 會提示「Gesture mode off」。確認動作結束且控制權已交回手把後再靠近。關閉網頁不會停止機器人。',
-  'Press L1 again to request a stop and exit. PC2 announces “Gesture mode off”. Wait for the action to finish and control to return to the controller before approaching. Closing this page will not stop the robot.'
+  '松开后再单独长按 L1 一秒请求停车并退出。短按不会退出。PC2 会提示“Gesture mode off”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。',
+  '放開後再單獨長按 L1 一秒要求停止並退出。短按不會退出。PC2 會提示「Gesture mode off」。確認動作結束且控制權已交回手把後再靠近。關閉網頁不會停止機器人。',
+  'Release L1, then hold it alone again for one second to request a stop and exit. A tap will not exit. PC2 announces “Gesture mode off”. Wait for the action to finish and control to return to the controller before approaching. Closing this page will not stop the robot.'
  ],
  gestures: ['手势与动作','手勢與動作','Gestures and actions'],
  openPalm: ['单手张开，掌心向前','單手張開，掌心向前','Show one open palm'],
@@ -193,6 +198,9 @@ const messages = {
  '等待接管后的手柄数据':['等待接管後的手把資料','Waiting for controller data after takeover'],
  'SDK 手动':['SDK 手動','SDK manual'],
  '等待动作完成':['等待動作完成','Waiting for the action to finish'],
+ '继续按住 L1 退出互动':['繼續按住 L1 退出互動','Keep holding L1 to exit'],
+ '请保持周围空旷，仍可抬头和招手':['請保持周圍空曠，仍可抬頭和揮手','Please keep the area clear. Looking up and waving are available.'],
+ '轨迹已停，重新进入互动后可启动':['路徑已停止，重新進入互動後可啟動','Route stopped. Re-enter gesture mode to restart it.'],
  '原地等待行人':['原地等待行人','Standing by for a person'],
  '等待行人离开':['等待行人離開','Waiting for the area to clear'],
  '行人靠近，等待手势':['行人靠近，等待手勢','Person nearby. Waiting for a gesture.'],

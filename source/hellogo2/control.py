@@ -8,6 +8,8 @@ from typing import Optional
 from .vision import Scene
 
 L1 = 1 << 1
+HOLD_SECONDS = 1.0
+CLEAR_SECONDS = 1.0
 DEAD_ZONE = 0.15
 MIN_CLEARANCE = 0.40  # m
 MAX_SPEED = 0.25  # m/s
@@ -46,6 +48,7 @@ class Pad:
     changes: int = 0
     via_state: bool = False
     linked: bool = False
+    last_other: float = -math.inf
 
     @property
     def axes(self):
@@ -98,7 +101,13 @@ class Inputs:
             return "请检查机身高度和姿态"
         return ""
 
-    def fault(self, now, need_camera, expected=None):
+    @property
+    def too_close(self):
+        # 雷达可能将 0.40 m 编码为 float32 的 0.400000006。
+        return self.distance <= MIN_CLEARANCE or math.isclose(
+            self.distance, MIN_CLEARANCE, abs_tol=1e-7)
+
+    def fault(self, now, need_camera, expected=None, *, require_clearance=True):
         if not self.pad or not 0 <= now - self.pad.stamp <= 0.30:
             return "等待手柄"
         if self.pad.via_state and not self.pad.linked:
@@ -108,10 +117,10 @@ class Inputs:
         sport = self.sport_fault(now, expected)
         if sport:
             return sport
-        if not 0 <= now - self.range_stamp <= 0.5 or not math.isfinite(self.distance):
+        if (not 0 <= now - self.range_stamp <= 0.5 or not math.isfinite(self.distance)
+                or self.distance <= 0):
             return "测距缺失或无效"
-        # 雷达可能将 0.40 m 编码为 float32 的 0.400000006。
-        if self.distance <= MIN_CLEARANCE or math.isclose(self.distance, MIN_CLEARANCE, abs_tol=1e-7):
+        if require_clearance and self.too_close:
             return f"前方距离不足，需大于 {MIN_CLEARANCE:.2f} m"
         if need_camera and (not self.scene or not 0 <= now - self.scene.stamp <= 0.75):
             return "等待实时画面"
@@ -140,6 +149,10 @@ class Controller:
         self._reset_route()
 
     def _reset_route(self):
+        self.exit_since = None
+        self.blocked = False
+        self.clear_since = None
+        self.route_stopped = False
         self.index = 0
         self.elapsed = 0
         self.playing = False
@@ -176,7 +189,7 @@ class Controller:
                 expected = 1006
             elif self.session.moving:
                 expected = 1005
-        fault = inputs.fault(now, not self.drive, expected)
+        fault = inputs.fault(now, not self.drive, expected, require_clearance=self.drive)
         pad = inputs.pad
         if not fault and not self.session.active and inputs.error and (
                 math.hypot(*inputs.velocity[:2]) > 0.08 or abs(inputs.velocity[2]) > 0.15):
@@ -231,7 +244,7 @@ class Controller:
             if self.changes != pad.changes:
                 self._cancel("按键已变化，请重新回中")
                 return
-            if pad.stamp - self.hold_since >= 1.0:
+            if pad.stamp - self.hold_since >= HOLD_SECONDS:
                 remote = inputs.remote
                 if remote and remote.linked and (remote.keys != L1 or not remote.centered):
                     self._cancel("按键已变化，请重新回中")
@@ -254,17 +267,23 @@ class Controller:
                 self.session.move(pad.velocity())
             return
 
-        # 首次放开只确认进入。若短按发生在两个控制周期之间，也能通过计数退出。
-        released_now = not self.l1_released and pad.keys == 0
-        if (self.l1_released and pad.keys == L1) or pad.changes - self.changes > int(released_now):
-            self._cancel("已退出手势互动")
-            return
-        if released_now:
-            self.l1_released = True
-            self.changes = pad.changes
         if pad.stamp <= self.acquired_at:
             return
+        if pad.last_other >= self.acquired_at:
+            self._cancel("请松开所有按键并回中")
+            return
+        if self._exit_requested(pad):
+            self._cancel("已退出手势互动")
+            return
         self._set_interaction(True)
+        self._check_clearance(inputs, now)
+        if self.exit_since is not None:
+            self.session.move(ZERO)
+            self.playing = False
+            self.gesture = ""
+            self.gesture_since = None
+            self.status = "继续按住 L1 退出互动"
+            return
         if self.playing:
             self.elapsed += dt
         self.playing = False
@@ -282,6 +301,12 @@ class Controller:
             self.last_seen = None
             self.gesture = ""
             self.responded = False
+            if self.blocked:
+                self.status = "请保持周围空旷，仍可抬头和招手"
+                return
+            if self.route_stopped:
+                self.status = "轨迹已停，重新进入互动后可启动"
+                return
             velocity, seconds = self.route[self.index]
             if self.elapsed >= seconds:
                 self.index = (self.index + 1) % len(self.route)
@@ -292,12 +317,48 @@ class Controller:
             self.session.move(velocity)
             self.playing = True
 
+    def _exit_requested(self, pad):
+        # 持续按住进入键不会退出。两次短按之间即使只松开一帧，也重新计时。
+        if not pad.keys:
+            self.l1_released = True
+            self.exit_since = None
+        elif self.l1_released or pad.changes - self.changes >= 2:
+            self.l1_released = True
+            if self.exit_since is None or pad.changes != self.changes:
+                self.exit_since = pad.stamp
+        self.changes = pad.changes
+        return self.exit_since is not None and pad.stamp - self.exit_since >= HOLD_SECONDS
+
+    def _check_clearance(self, inputs, now):
+        if inputs.too_close:
+            self.clear_since = None
+            if not self.blocked:
+                self.blocked = True
+                # 不在障碍消失后自动恢复行走。原地手势可以自动恢复。
+                self.route_stopped = any(v != ZERO for v, _ in self.route)
+                if self.session.moving or (now < self.lock_until and self.action != "Hello"):
+                    self.session.stop()
+                if self.announce:
+                    self.announce("Please keep the area clear.")
+        elif self.blocked:
+            # 以有效测距的时间戳为准，重复读到同一帧不会推进计时。
+            if self.clear_since is None:
+                self.clear_since = inputs.range_stamp
+            if inputs.range_stamp - self.clear_since >= CLEAR_SECONDS:
+                self.blocked = False
+                self.clear_since = None
+
     def _interact(self, scene, now):
         self.session.move(ZERO)
         self.status = "行人靠近，等待手势"
         self.last_seen = now
         if self.look and not self.session.tilted and not self.responded:
             self.session.look_up()
+            return
+        if self.blocked and scene.gesture not in ("", "palm"):
+            self.status = "请保持周围空旷，仍可抬头和招手"
+            self.gesture = ""
+            self.gesture_since = None
             return
         if scene.gesture != self.gesture:
             self.gesture = scene.gesture
