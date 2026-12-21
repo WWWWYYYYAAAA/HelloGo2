@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HelloGo2 · 实时监控</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--blue:#007aff;--ink:#18181b;--muted:#676870;--bg:#f5f5f7;--line:#ebebef}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{width:min(1140px,92%);margin:auto}
+.row,header,.brand,.spread,.pair,.info,.reading,.tag{display:flex;align-items:center}
+.spread,header,.reading,.info{justify-content:space-between}
+nav{background:#fff;border-bottom:1px solid var(--line)}
+nav .wrap{height:68px}
+.brand{font-size:22px;letter-spacing:-.8px;font-weight:700;gap:10px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.logo{color:white;background:var(--blue);border-radius:11px;width:36px;height:36px;padding:5px;stroke-width:2.2}
+.tag{font-size:13px;gap:7px;color:var(--muted);white-space:nowrap}
+.dot{background:#ff9500;width:8px;height:8px;border-radius:50%;display:inline-block}
+.ok .dot{background:#24c85b}
+#clock{border-left:1px solid #ddd;padding-left:18px;margin-left:18px;font-weight:500}
+header{padding:34px 0 24px;gap:16px}
+h1,h2,p{margin:0}
+h1{font-size:32px;letter-spacing:-1px;line-height:1.3}
+h2{display:flex;align-items:center;gap:9px;font-size:18px;letter-spacing:-.4px}
+h2 svg{color:var(--blue)}
+#status{color:#54555c;font-size:14px;overflow-wrap:anywhere;text-align:right}
+main{display:grid;grid-template-columns:minmax(0,2.08fr) minmax(325px,1fr);gap:20px}
+article{background:white;border-radius:24px;padding:23px 24px;box-shadow:0 3px 16px #1a244209}
+.camera{display:flex;flex-direction:column;min-width:0}
+.chip{border-radius:8px;background:#eaf4ff;color:#0067d9;padding:5px 9px;font-weight:600;font-size:12px}
+#screen{flex:1;position:relative;overflow:hidden;min-height:350px;background:#101117;border-radius:16px;margin:19px 0;color:#fff}
+#screen:fullscreen{border-radius:0}
+#feed,#waiting{position:absolute;inset:0;display:grid;place-items:center}
+#waiting{align-content:center;gap:12px;color:#c3c4c9;font-size:15px}
+#waiting svg{width:40px;height:40px;color:#777984}
+#picture{position:absolute}
+#image,#boxes{display:block;width:100%;height:100%;position:absolute}
+.box{position:absolute;border:2.5px solid #0084ff;border-radius:6px;box-shadow:0 0 0 1px #fff5}
+.box span{position:absolute;left:-2px;top:-2px;background:#007aff;padding:3px 8px;border-radius:5px 0 6px;color:#fff;font-size:12px;white-space:nowrap;font-weight:600}
+#fps,button{position:absolute;border:none;border-radius:10px;background:#1118;backdrop-filter:blur(10px);color:#fff;bottom:14px}
+#fps{left:14px;padding:6px 10px;font-size:12px;font-weight:500}
+button{cursor:pointer;right:14px;padding:8px;display:grid;place-items:center}
+button:hover{background:var(--blue)}
+button svg{width:18px;height:18px}
+.info{gap:10px;padding:1px 0}
+.info div{flex:1}
+.info div+div{padding-left:7%;border-left:1px solid var(--line)}
+small,.muted{display:block;font-size:13px;color:var(--muted)}
+.info b{display:block;font-size:19px;font-weight:600;margin-top:5px}
+aside{display:grid;gap:20px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:19px 12px;margin:23px 0 18px}
+.metrics b{font-size:25px;letter-spacing:-.7px;font-weight:600;display:inline-block;margin:4px 5px 0 0}
+.metrics span{font-size:12px;color:var(--muted)}
+.reading{border-top:1px solid var(--line);padding-top:14px;gap:12px;font-size:14px}
+#command{font-weight:600;color:#006ae3;overflow-wrap:anywhere;text-align:right}
+.pair{justify-content:space-evenly;margin:21px 0 17px;text-align:center;gap:12px}
+.stick{width:90px;height:90px;border-radius:50%;background:linear-gradient(#d2d6df,#d2d6df) center/1px 100% no-repeat,linear-gradient(#d2d6df,#d2d6df) center/100% 1px no-repeat,#f3f5f9;margin:0 auto 9px;position:relative;border:1px solid #e8ebf2}
+.stick i{display:block;position:absolute;inset:50% auto auto 50%;width:21px;height:21px;background:var(--blue);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 2px 6px #007aff40;border:2px solid white}
+.pair small{font-size:12px;margin-top:4px}
+#keys{color:var(--blue);font-weight:600;text-align:right}
+footer{padding:19px 2px 30px;color:var(--muted);font-size:12px}
+[hidden]{display:none!important}
+@media(max-width:880px){main{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}#screen{aspect-ratio:16/10;flex:none;min-height:0}}
+@media(max-width:670px){.wrap{width:92%}nav .wrap{height:58px}.brand{font-size:19px}.logo{width:32px;height:32px}#clock{display:none}
+header{padding:22px 2px 16px;align-items:start;flex-direction:column;gap:6px}h1{font-size:26px}#status{text-align:left;font-size:13px}
+main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-radius:19px}.camera{padding:16px}h2{font-size:17px}.info b{font-size:16px}.info div+div{padding-left:5%}#screen{margin:15px 0}#fps,button{bottom:9px}#fps{left:9px}button{right:9px}}
+</style>
+<nav><div class="wrap spread">
+ <div class="brand"><svg class="logo" viewBox="0 0 28 28"><path d="M3 9l3 3h13l2-5h4v5h-4M6 12l3 5-4 6m5-11 3 5-3 6m7-11-2 5 4 6m2-11-2 5 5 6"/></svg>HelloGo2</div>
+ <div class="row"><div id="link" class="tag"><i class="dot"></i><span id="connection">连接中</span></div><time id="clock">--:--:--</time></div>
+</div></nav>
+<div class="wrap">
+<header><h1>实时监控</h1><p id="status">等待设备数据</p></header>
+<main>
+ <article class="camera">
+  <div class="spread"><h2><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg>前置相机</h2><span class="chip">YOLOv8n</span></div>
+  <div id="screen">
+   <div id="waiting"><svg viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4"/><circle cx="12" cy="12" r="4"/></svg>等待相机画面</div>
+   <div id="feed" hidden><div id="picture"><img id="image" alt="Go2 前置相机实时画面"><div id="boxes"></div></div></div>
+   <span id="fps" hidden></span>
+   <button id="expand" title="切换全屏" aria-label="切换全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+  </div>
+  <div class="info"><div><small>检测人数</small><b id="people">—</b></div><div><small>行人判定</small><b id="near">—</b></div><div><small>识别手势</small><b id="gesture">—</b></div></div>
+ </article>
+ <aside>
+  <article>
+   <div class="spread"><h2><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>机器人状态</h2><small id="mode">等待数据</small></div>
+   <div class="metrics">
+    <div><small>前方距离</small><b id="distance">—</b><span>m</span></div>
+    <div><small>机身高度</small><b id="height">—</b><span>m</span></div>
+    <div><small>平移速度</small><b id="speed">—</b><span>m/s</span></div>
+    <div><small>转向速度</small><b id="yaw">—</b><span>rad/s</span></div>
+   </div>
+   <div class="reading"><small>程序指令</small><span id="command">—</span></div>
+  </article>
+  <article>
+   <div class="spread"><h2><svg viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 5l1 6q0 5-4 2l-3-3H9l-3 3q-4 3-4-2l1-6q1-5 5-5Z"/><path d="M6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg>官方手柄</h2><span id="pad" class="tag"><i class="dot"></i><span id="padState">等待数据</span></span></div>
+   <div class="pair">
+    <div><div class="stick"><i id="left" hidden></i></div>左摇杆<small id="xy0">—</small></div>
+    <div><div class="stick"><i id="right" hidden></i></div>右摇杆<small id="xy2">—</small></div>
+   </div>
+   <div class="reading"><small>当前按键</small><span id="keys">—</span></div>
+  </article>
+ </aside>
+</main>
+<footer class="spread"><span id="network">Go2</span><span>只读看板</span></footer>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const put = (id,value) => { $(id).textContent = value ?? '—' };
+const fixed = n => Number.isFinite(n) ? n.toFixed(2) : '—';
+const gestures = {palm:'张掌',heart:'比心',victory:'胜利',double_index:'双食指', '':'无'};
+let stamp = '';
+function fit(){
+ const img=$('image'), screen=$('screen');
+ if(!img.naturalWidth)return;
+ const scale=Math.min(screen.clientWidth/img.naturalWidth,screen.clientHeight/img.naturalHeight);
+ Object.assign($('picture').style,{width:img.naturalWidth*scale+'px',height:img.naturalHeight*scale+'px'});
+}
+new ResizeObserver(fit).observe($('screen'));
+$('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('screen').requestFullscreen();
+$('expand').hidden=!document.fullscreenEnabled;
+function camera(c){
+ $('feed').hidden=$('fps').hidden=!c;
+ $('waiting').hidden=!!c;
+ put('people',c ? c.boxes.length+' 人':null);
+ put('near',c ? (c.near ? '有人靠近':'无人靠近'):null);
+ $('near').style.color=c?.near?'#c96100':'';
+ put('gesture',gestures[c?.gesture]);
+ if(!c){stamp='';return}
+ if(!c.image)return;
+ stamp=c.stamp;
+ put('fps',c.fps.toFixed(1)+' FPS');
+ const img=$('image');
+ img.onload=()=>{
+  fit();
+  $('boxes').replaceChildren();
+  for(const [x,y,w,h,p] of c.boxes){
+   const box=document.createElement('div'), label=document.createElement('span');
+   box.className='box';
+   Object.assign(box.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'});
+   label.textContent='行人 '+Math.round(p*100)+'%';
+   box.append(label);$('boxes').append(box);
+  }
+ };
+ img.src='data:image/jpeg;base64,'+c.image;
+}
+function update(d){
+ const s=d.sport,p=d.pad;
+ $('link').classList.toggle('ok',s?.error===0);
+ put('connection',!s?'Go2 未连接':s.error?'故障 '+s.error:'Go2 在线');
+ put('mode',s?'模式 '+s.mode:'等待数据');
+ put('network',d.interface?'Go2  /  '+d.interface:'Go2');
+ put('status',d.status);put('command',d.command);
+ put('distance',fixed(d.distance));put('height',fixed(s?.height));
+ put('speed',fixed(s && s.velocity.slice(0,2).every(Number.isFinite)?Math.hypot(...s.velocity.slice(0,2)):null));
+ put('yaw',fixed(s?.velocity[2]));
+ $('pad').classList.toggle('ok',!!p);
+ put('padState',p?'已连接':'未连接');
+ put('keys',p?p.keys.join(' + ')||'未按下':null);
+ for(const [id,i] of [['left',0],['right',2]]){
+  const x=p?.axes[i], y=p?.axes[i+1], dot=$(id);
+  dot.hidden=!(Number.isFinite(x)&&Number.isFinite(y));
+  if(!dot.hidden)dot.style.transform='translate(calc(-50% + '+(x*34)+'px), calc(-50% - '+(y*34)+'px))';
+  put('xy'+i,p?fixed(x)+' , '+fixed(y):null);
+ }
+ camera(d.camera);
+}
+async function poll(){
+ const abort=new AbortController(), timer=setTimeout(()=>abort.abort(),1300);
+ try{
+  const r=await fetch('/api/state?after='+stamp,{signal:abort.signal,cache:'no-store'});
+  if(!r.ok)throw Error();
+  update(await r.json());
+ }catch{update({status:'连接中断，正在重试'})}
+ finally{clearTimeout(timer);setTimeout(poll,document.hidden?800:80)}
+}
+setInterval(()=>put('clock',new Date().toLocaleTimeString('zh-CN',{hour12:false})),500);
+poll();
+</script>
+</html>

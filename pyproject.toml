@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hellogo2"
+version = "0.1.0"
+description = "Go2 high-level Python workshop"
+requires-python = ">=3.8"
+dependencies = [
+  "unitree_sdk2py @ git+https://github.com/unitreerobotics/unitree_sdk2_python.git@814556d15970dd2ecf1c9984e845ca02ab07e206",
+]
+
+[project.optional-dependencies]
+vision = [
+  "importlib-resources>=5; python_version < '3.9'",
+  "mediapipe==0.10.18; platform_machine == 'aarch64' and python_version >= '3.9'",
+  "mediapipe>=0.10,<0.10.15; platform_machine == 'aarch64' and python_version < '3.9'",
+  "mediapipe==0.10.32; platform_machine != 'aarch64'",
+  "numpy>=1.24,<2",
+  "opencv-python>=4.8,<4.12",
+  "opencv-contrib-python>=4.8,<4.12",
+]
+
+[tool.setuptools]
+packages = ["hellogo2"]
+
+[tool.setuptools.package-data]
+hellogo2 = ["dashboard.html"]

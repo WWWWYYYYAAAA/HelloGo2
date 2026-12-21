@@ -1,0 +1,164 @@
+"""从 Go2 前置相机检测人体与手势。推理在独立线程中进行。"""
+
+import math
+import time
+from contextlib import ExitStack
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from threading import Event, Thread
+
+
+@dataclass(frozen=True)
+class Scene:
+    stamp: float
+    person: bool = False
+    gesture: str = ""
+    boxes: tuple = ()  # x, y, width, height 均为画面占比，最后一列是置信度
+    jpeg: bytes = field(default=b"", repr=False)
+    fps: float = 0.0
+
+
+def classify(hands, labels):
+    if len(hands) == 2:
+        if labels == ["Pointing_Up", "Pointing_Up"]:
+            return "double_index"
+        # 双手比心：拇指相接，两食指尖在拇指上方相接，手腕分开。
+        left, right = hands
+
+        def gap(i):
+            return math.hypot(left[i].x - right[i].x, left[i].y - right[i].y)
+
+        size = sum(math.hypot(h[0].x - h[9].x, h[0].y - h[9].y) for h in hands) / 2
+        if (gap(0) > size > 0 and max(gap(4), gap(8)) < 0.65 * size
+                and all(h[4].y - h[8].y > 0.4 * size for h in hands)):
+            return "heart"
+        return ""  # 两手表达不同指令时不猜测
+    if len(hands) == 1:
+        return {"Open_Palm": "palm", "Victory": "victory"}.get(labels[0], "")
+    return ""
+
+
+class Detector:
+    def __init__(self, directory: Path, stack: ExitStack):
+        from .compat import load_mediapipe
+
+        mp = load_mediapipe()
+
+        self.mp = mp
+        vision = mp.tasks.vision
+        import cv2
+
+        cv2.setNumThreads(2)
+        self.net = cv2.dnn.readNetFromONNX(str(directory / "yolov8n.onnx"))
+        options = vision.GestureRecognizerOptions(
+            base_options=mp.tasks.BaseOptions(model_asset_path=str(directory / "gesture_recognizer.task")),
+            num_hands=2)
+        self.hands = stack.enter_context(vision.GestureRecognizer.create_from_options(options))
+
+    def people(self, frame):
+        """YOLOv8n 的 COCO 第 0 类是人。等比例缩放，补边后还原坐标。"""
+        import cv2
+        import numpy as np
+
+        height, width = frame.shape[:2]
+        scale = 640 / max(height, width)
+        w, h = round(width * scale), round(height * scale)
+        left, top = (640 - w) // 2, (640 - h) // 2
+        square = np.full((640, 640, 3), 114, dtype=np.uint8)
+        square[top:top+h, left:left+w] = cv2.resize(frame, (w, h))
+        self.net.setInput(cv2.dnn.blobFromImage(square, 1 / 255.0, swapRB=True))
+        rows = self.net.forward()[0].T
+        candidates = rows[(rows[:, 4] >= 0.5) & (np.argmax(rows[:, 4:], axis=1) == 0)]
+        boxes, scores = [], []
+        for cx, cy, bw, bh, score in candidates[:, :5]:
+            x1 = max(0, int((cx - bw / 2 - left) / scale))
+            y1 = max(0, int((cy - bh / 2 - top) / scale))
+            x2 = min(width, int((cx + bw / 2 - left) / scale))
+            y2 = min(height, int((cy + bh / 2 - top) / scale))
+            if x2 > x1 and y2 > y1:
+                boxes.append([x1, y1, x2 - x1, y2 - y1])
+                scores.append(float(score))
+        keep = cv2.dnn.NMSBoxes(boxes, scores, 0.49, 0.45)
+        return [(*boxes[i], scores[i]) for i in np.asarray(keep).flatten()]
+
+    def detect(self, frame, stamp):
+        import cv2
+
+        height, width = frame.shape[:2]
+        people = self.people(frame)
+        boxes = tuple((x / width, y / height, w / width, h / height, score)
+                      for x, y, w, h, score in people)
+        near = [b for b in people if b[2] > 0.30 * width and b[3] > 0.50 * height]
+        if len(near) != 1:
+            return Scene(stamp, bool(near), boxes=boxes)
+        x, y, w, h, _ = near[0]
+        rgb = cv2.cvtColor(frame[y:y+h, x:x+w], cv2.COLOR_BGR2RGB)
+        image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=rgb)
+        result = self.hands.recognize(image)
+        labels = [g[0].category_name if g and g[0].score >= 0.65 else "" for g in result.gestures]
+        return Scene(stamp, True, classify(result.hand_landmarks, labels), boxes)
+
+
+def decode(data):
+    import cv2
+    import numpy as np
+
+    frame = cv2.imdecode(np.frombuffer(bytes(data), np.uint8), cv2.IMREAD_COLOR)
+    if frame is None:
+        raise ValueError("相机图像解码失败")
+    return frame
+
+
+class Camera:
+    def __init__(self, directory, web=False):
+        self.web = web
+        self.directory = directory
+        self.scene = None
+        self.error = None
+        self.warning = ""
+        self.stop = Event()
+        self.thread = Thread(target=self._run, daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *args):
+        self.stop.set()
+        self.thread.join(timeout=3)
+
+    def _run(self):
+        try:
+            from unitree_sdk2py.go2.video.video_client import VideoClient
+
+            with ExitStack() as stack:
+                detector = Detector(self.directory, stack)
+                video = VideoClient()
+                video.SetTimeout(1.0)
+                video.Init()
+                import cv2
+
+                previous = None
+                while not self.stop.is_set():
+                    # 在请求前计时，避免把耗时过长的推理结果当成新画面。
+                    stamp = time.monotonic()
+                    code, data = video.GetImageSample()
+                    if code or not data:
+                        self.scene = None
+                        self.warning = f"相机暂不可用 ({code})，正在重试"
+                        self.stop.wait(0.5)
+                        continue
+                    frame = decode(data)
+                    scene = detector.detect(frame, stamp)
+                    if self.web:
+                        ok, jpeg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
+                        if not ok:
+                            raise RuntimeError("网页视频编码失败")
+                        fps = 1 / (stamp - previous) if previous is not None else 0
+                        scene = replace(scene, jpeg=jpeg.tobytes(), fps=fps)
+                        previous = stamp
+                    self.warning = ""
+                    self.scene = scene
+                    self.stop.wait(0.03)
+        except Exception as exc:
+            self.error = exc

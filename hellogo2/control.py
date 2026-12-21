@@ -1,0 +1,221 @@
+"""高层控制逻辑。没有 SDK 依赖，可用虚拟时间离线测试。"""
+
+import csv
+import math
+from dataclasses import dataclass
+from typing import Optional
+
+from .vision import Scene
+
+L1 = 1 << 1
+DEAD_ZONE = 0.15
+MAX_SPEED = 0.25  # m/s
+MAX_YAW = 0.6     # rad/s
+ZERO = (0.0, 0.0, 0.0)
+ACTIONS = {"palm": ("Hello", 5), "heart": ("Heart", 7),
+           "victory": ("Dance1", 20), "double_index": ("Dance2", 35)}
+
+
+def load_route(path):
+    route = []
+    with open(path, encoding="utf-8-sig", newline="") as stream:
+        rows = csv.reader(stream)
+        header = next(rows, [])
+        if header not in (["vx", "vy", "wz", "time"], ["vx", "vy", "wz", "duration"]):
+            raise ValueError("轨迹表头应为 vx,vy,wz,time")
+        for line, row in enumerate(rows, 2):
+            vx, vy, wz, seconds = map(float, row)
+            if (not all(math.isfinite(x) for x in (vx, vy, wz, seconds))
+                    or seconds < 0.1 or math.hypot(vx, vy) > MAX_SPEED or abs(wz) > MAX_YAW):
+                raise ValueError(f"轨迹第 {line} 行速度或时长越界")
+            route.append(((vx, vy, wz), seconds))
+    if not route:
+        raise ValueError("轨迹不能为空")
+    return route
+
+
+@dataclass(frozen=True)
+class Pad:
+    stamp: float
+    keys: int
+    lx: float = 0
+    ly: float = 0
+    rx: float = 0
+    ry: float = 0
+    changes: int = 0
+
+    @property
+    def axes(self):
+        return self.lx, self.ly, self.rx, self.ry
+
+    @property
+    def centered(self):
+        return all(abs(x) <= DEAD_ZONE for x in self.axes)
+
+    def velocity(self):
+        def axis(x):
+            return math.copysign(max(0, abs(x) - DEAD_ZONE) / (1 - DEAD_ZONE), x)
+
+        x, y = axis(self.ly), -axis(self.lx)
+        scale = MAX_SPEED / max(1, math.hypot(x, y))
+        return x * scale, y * scale, -axis(self.rx) * MAX_YAW
+
+
+@dataclass(frozen=True)
+class Inputs:
+    pad: Optional[Pad] = None
+    distance: float = math.nan
+    range_stamp: float = -math.inf
+    error: int = -1
+    sport_stamp: float = -math.inf
+    scene: Optional[Scene] = None
+    mode: Optional[int] = None
+    velocity: tuple = ZERO
+    height: float = 0.0
+
+    def fault(self, now, need_camera):
+        if not self.pad or not 0 <= now - self.pad.stamp <= 0.30:
+            return "等待手柄"
+        if not all(math.isfinite(x) and abs(x) <= 1 for x in self.pad.axes):
+            return "摇杆数据异常"
+        if not 0 <= now - self.sport_stamp <= 0.5 or self.error:
+            return f"运动状态缺失或异常 ({self.error})"
+        if not 0 <= now - self.range_stamp <= 0.5 or not math.isfinite(self.distance):
+            return "测距缺失或无效"
+        if self.distance <= 0.60:
+            return "前方距离不足或无效"
+        if need_camera and (not self.scene or not 0 <= now - self.scene.stamp <= 0.75):
+            return "等待实时画面"
+        return ""
+
+
+class Controller:
+    """每次 tick 只处理最新状态，SDK 调用交给 session。"""
+
+    def __init__(self, session, route, *, drive=False, dance=False, look=False):
+        self.session = session
+        self.route = route
+        self.drive = drive
+        self.dance = dance
+        self.look = look
+        self.ready = False
+        self.hold_since = None
+        self.last_tick = None
+        self.lock_until = 0
+        self.status = ""
+        self._reset_route()
+
+    def _reset_route(self):
+        self.index = 0
+        self.elapsed = 0
+        self.playing = False
+        self.last_seen = None
+        self.gesture = ""
+        self.gesture_since = None
+        self.responded = False
+
+    def _cancel(self, reason):
+        self.ready = False
+        self.hold_since = None
+        self.session.release()
+        self._reset_route()
+        self.status = reason
+
+    def tick(self, now, inputs):
+        dt = 0 if self.last_tick is None else now - self.last_tick
+        self.last_tick = now
+        fault = inputs.fault(now, not self.drive)
+        pad = inputs.pad
+        # 防止在摇杆偏转时交回控制权，原厂控制可能立即执行偏转指令。
+        if (self.session.active and pad and 0 <= now - pad.stamp <= 0.30
+                and not pad.centered and all(math.isfinite(v) for v in pad.axes)
+                and (fault or dt > 0.30 or not self.ready or not self.drive
+                     or pad.keys != L1 or pad.changes != self.changes)):
+            self.ready = False
+            self.session.move(ZERO)
+            self.status = "已请求停车，请回中摇杆以交还手柄"
+            return
+        if fault or dt > 0.30:
+            self._cancel(fault or "控制循环超时")
+            return
+
+        if pad.keys == 0 and pad.centered:
+            self._cancel("原厂手动，单独长按 L1 接管")
+            self.ready = now >= self.lock_until
+            if not self.ready:
+                self.status = "已交还手柄，等待动作冷却"
+            return
+        if (pad.keys != L1 or not self.ready
+                or (not pad.centered and not (self.drive and self.session.active))):
+            self._cancel("请松开所有按键并回中")
+            return
+        if self.hold_since is None:
+            self.hold_since = pad.stamp
+            self.changes = pad.changes
+            self.status = "确认 L1 长按"
+            return
+        if self.changes != pad.changes:
+            self._cancel("按键已变化，请重新回中")
+            return
+        if not self.session.active:
+            if pad.stamp - self.hold_since >= 1.0:
+                self.session.acquire()
+                self.acquired_at = self.session.clock()
+                self.status = "等待接管后的手柄数据"
+            return
+        if pad.stamp <= self.acquired_at:
+            return
+        if self.drive:
+            self.status = "SDK 手动"
+            self.session.move(pad.velocity())
+            return
+        if self.playing:
+            self.elapsed += dt
+        self.playing = False
+        if now < self.lock_until:
+            self.status = "等待动作完成"
+            return
+        scene = inputs.scene
+        if scene.person:
+            self._interact(scene, now)
+        elif self.last_seen is not None and now - self.last_seen < 3:
+            self.gesture = ""
+            self.status = "等待行人离开"
+        else:
+            self.session.level()
+            self.last_seen = None
+            self.gesture = ""
+            self.responded = False
+            velocity, seconds = self.route[self.index]
+            if self.elapsed >= seconds:
+                self.index = (self.index + 1) % len(self.route)
+                self.elapsed = 0
+                velocity, _ = self.route[self.index]
+            self.status = f"轨迹 {self.index + 1}/{len(self.route)}"
+            self.session.move(velocity)
+            self.playing = True
+
+    def _interact(self, scene, now):
+        self.session.move(ZERO)
+        self.status = "行人靠近，等待手势"
+        self.last_seen = now
+        if self.look and not self.session.tilted and not self.responded:
+            self.session.look_up()
+            return
+        if scene.gesture != self.gesture:
+            self.gesture = scene.gesture
+            self.gesture_since = scene.stamp
+        if not self.gesture:
+            self.responded = False
+            return
+        if self.responded or scene.stamp - self.gesture_since < 0.4:
+            return
+        action, seconds = ACTIONS[self.gesture]
+        if action.startswith("Dance") and not self.dance:
+            self.status = "已识别舞蹈手势，舞蹈未启用"
+            return
+        self.session.level()
+        self.session.action(action)
+        self.lock_until = now + seconds
+        self.responded = True
+        self.status = action
