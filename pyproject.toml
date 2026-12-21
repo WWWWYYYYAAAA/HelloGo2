@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "hellogo2"
 version = "0.1.0"
 description = "Go2 high-level Python workshop"
+license = { file = "LICENSE" }
 requires-python = ">=3.8"
 dependencies = [
   "unitree_sdk2py @ git+https://github.com/unitreerobotics/unitree_sdk2_python.git@814556d15970dd2ecf1c9984e845ca02ab07e206",
