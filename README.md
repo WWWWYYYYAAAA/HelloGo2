@@ -4,7 +4,7 @@
 
 ![HelloGo2 实时看板，显示相机、YOLO 检测框、运动状态和手柄输入](docs/dashboard.png)
 
-*预览使用 [MediaPipe 样图](https://storage.googleapis.com/mediapipe-assets/pose.jpg) 的实际 YOLO 检测结果，手势、手柄和机器人数据为模拟值。*
+*Go2 实机截图。网页显示前置相机画面、YOLO 行人检测框、机器人状态、手柄读数和音响测试面板。*
 
 ## 先试一下
 
