@@ -34,14 +34,15 @@ def number(value):
     return round(value, 3) if math.isfinite(value) else None
 
 
-def telemetry(inputs, status, command, interface, after=""):
+def telemetry(inputs, status, command, interface, after="", expected=None):
     now = time.monotonic()
     pad, scene = inputs.pad, inputs.scene
     state = dict(interface=interface, status=status, command=command,
                  sport=None, pad=None, distance=None, camera=None)
     if now - inputs.sport_stamp <= 0.5:
         state["sport"] = dict(mode=inputs.mode, error=inputs.error, height=number(inputs.height),
-                              ready=not inputs.sport_fault(now),
+                              ready=not inputs.sport_fault(now, expected),
+                              pitch=number(math.degrees(inputs.attitude[1])) if len(inputs.attitude) == 2 else None,
                               velocity=[number(x) for x in inputs.velocity])
     if now - inputs.range_stamp <= 0.5:
         state["distance"] = number(inputs.distance)
@@ -149,12 +150,13 @@ class Handler(BaseHTTPRequestHandler):
             scene = inputs.scene
             data["streaming"] = bool(scene and not scene.held and time.monotonic() - scene.stamp <= 0.75 and scene.jpeg)
             if time.monotonic() - inputs.sport_stamp <= 0.5:
-                data["sport"] = dict(error=inputs.error, ready=not inputs.sport_fault(time.monotonic()))
+                data["sport"] = dict(error=inputs.error, ready=not inputs.sport_fault(
+                    time.monotonic(), self.server.expected))
             content = json.dumps(data).encode()
             mime = "application/json"
         elif url.path == "/api/state":
             after = parse_qs(url.query).get("after", [""])[0]
-            data = telemetry(*self.server.latest, after=after)
+            data = telemetry(*self.server.latest, after=after, expected=self.server.expected)
             data["interacting"] = self.server.interacting
             content = json.dumps(data, allow_nan=False).encode()
             mime = "application/json"
@@ -196,6 +198,7 @@ def serve(host, port, interface, initial, program="monitor", dance=False, *, spe
         server.languages = LANGUAGES.read_bytes()
         server.program = program
         server.interacting = False
+        server.expected = None
         server.dance = dance
         server.latest = (initial, "等待数据", "只读", interface)
         thread = Thread(target=server.serve_forever, daemon=True)

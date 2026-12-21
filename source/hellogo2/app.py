@@ -138,9 +138,11 @@ def run(args):
                 status, command = controller.status, session.command
                 if web:
                     web.interacting = controller.interacting
+                    web.expected = controller.expected
                 if status != last_status:
                     detail = f"（当前 {inputs.distance:.2f} m）" if status.startswith(("前方距离不足", "请保持周围空旷")) else ""
-                    print(status + detail, flush=True)
+                    prefix = "手势互动中 · " if controller.interacting else ""
+                    print(prefix + status + detail, flush=True)
                     last_status = status
             if web:
                 display = replace(inputs, scene=camera.display_scene) if camera else inputs

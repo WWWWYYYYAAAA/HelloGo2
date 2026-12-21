@@ -10,6 +10,7 @@ from .vision import Scene
 L1 = 1 << 1
 HOLD_SECONDS = 1.0
 CLEAR_SECONDS = 1.0
+POSE = 1091
 DEAD_ZONE = 0.15
 MIN_CLEARANCE = 0.40  # m
 MAX_SPEED = 0.25  # m/s
@@ -108,17 +109,24 @@ class Inputs:
             self.distance, MIN_CLEARANCE, abs_tol=1e-7)
 
     def fault(self, now, need_camera, expected=None, *, require_clearance=True):
+        return self.control_fault(now, expected) or self.perception_fault(
+            now, need_camera, require_clearance)
+
+    def control_fault(self, now, expected=None):
         if not self.pad or not 0 <= now - self.pad.stamp <= 0.30:
             return "等待手柄"
         if self.pad.via_state and not self.pad.linked:
             return "等待手柄连接确认"
         if not all(math.isfinite(x) and abs(x) <= 1 for x in self.pad.axes):
             return "摇杆数据异常"
-        sport = self.sport_fault(now, expected)
-        if sport:
-            return sport
-        if (not 0 <= now - self.range_stamp <= 0.5 or not math.isfinite(self.distance)
-                or self.distance <= 0):
+        return self.sport_fault(now, expected)
+
+    def has_range(self, now):
+        return (0 <= now - self.range_stamp <= 0.5 and math.isfinite(self.distance)
+                and self.distance > 0)
+
+    def perception_fault(self, now, need_camera, require_clearance, *, need_range=True):
+        if need_range and not self.has_range(now):
             return "测距缺失或无效"
         if require_clearance and self.too_close:
             return f"前方距离不足，需大于 {MIN_CLEARANCE:.2f} m"
@@ -133,6 +141,7 @@ class Controller:
     def __init__(self, session, route, *, drive=False, dance=False, look=False, announce=None):
         self.session = session
         self.route = route
+        self.travels = any(v != ZERO for v, _ in route)
         self.drive = drive
         self.dance = dance
         self.look = look
@@ -142,6 +151,7 @@ class Controller:
         self.ready = False
         self.hold_since = None
         self.pending_press = None
+        self.expected = None
         self.last_tick = None
         self.lock_until = 0
         self.action = ""
@@ -150,6 +160,7 @@ class Controller:
 
     def _reset_route(self):
         self.exit_since = None
+        self.wait_since = None
         self.blocked = False
         self.clear_since = None
         self.route_stopped = False
@@ -157,6 +168,9 @@ class Controller:
         self.elapsed = 0
         self.playing = False
         self.last_seen = None
+        self.look_sent = None
+        self.look_failed = False
+        self.pending_gesture = None
         self.gesture = ""
         self.gesture_since = None
         self.responded = False
@@ -185,11 +199,25 @@ class Controller:
         self.last_tick = now
         expected = None
         if self.session.active:
-            if now < self.lock_until and self.action == "Hello":
+            if inputs.error == POSE and (self.session.pose_started is not None
+                                         or now < self.session.pose_until):
+                expected = POSE
+            elif now < self.lock_until and self.action == "Hello":
                 expected = 1006
             elif self.session.moving:
                 expected = 1005
-        fault = inputs.fault(now, not self.drive, expected, require_clearance=self.drive)
+        self.expected = expected
+        fault = inputs.control_fault(now, expected)
+        # 实机在 Pose 下停止广播 range_info。只允许维持已请求的原地姿态、
+        # 观察新画面和回正。移动或执行手势前必须收到复位后的有效测距。
+        holding_pose = (expected == POSE and self.session.pose_started is not None
+                        and not self.drive and not self.session.moving)
+        idle = not self.drive and not self.travels and not self.session.active
+        missing = inputs.perception_fault(now, not self.drive, self.drive,
+                                          need_range=not (holding_pose or idle))
+        # 原地互动允许先进入模式。驾驶和轨迹在接管前仍需有效测距。
+        if self.drive or not self.session.active:
+            fault = fault or missing
         pad = inputs.pad
         if not fault and not self.session.active and inputs.error and (
                 math.hypot(*inputs.velocity[:2]) > 0.08 or abs(inputs.velocity[2]) > 0.15):
@@ -276,7 +304,19 @@ class Controller:
             self._cancel("已退出手势互动")
             return
         self._set_interaction(True)
-        self._check_clearance(inputs, now)
+        if self.exit_since is not None:
+            self.pending_gesture = None
+        if now < self.session.pose_until and not inputs.has_range(now):
+            self.status = "等待姿态复位"
+            return
+        if missing:
+            self._wait_for_data(now, missing)
+            return
+        self.wait_since = None
+        if inputs.has_range(now):
+            self._check_clearance(inputs, now)
+        else:
+            self.clear_since = None
         if self.exit_since is not None:
             self.session.move(ZERO)
             self.playing = False
@@ -290,17 +330,29 @@ class Controller:
         if now < self.lock_until:
             self.status = "等待动作完成"
             return
+        if inputs.error == POSE and self.session.pose_started is None:
+            self.status = "等待姿态复位"
+            return
         scene = inputs.scene
+        if self.pending_gesture is not None:
+            self._confirm_gesture(inputs, now)
+            return
         if scene.person:
-            self._interact(scene, now)
+            self._interact(inputs, now)
         elif self.last_seen is not None and now - self.last_seen < 3:
             self.gesture = ""
-            self.status = "等待行人离开"
+            self.status = "暂未看到行人，保持互动"
         else:
+            leaving_pose = self.session.pose_started is not None
             self.session.level()
+            self.look_sent = None
+            self.look_failed = False
             self.last_seen = None
             self.gesture = ""
             self.responded = False
+            if leaving_pose:
+                self.status = "等待姿态复位"
+                return
             if self.blocked:
                 self.status = "请保持周围空旷，仍可抬头和招手"
                 return
@@ -329,13 +381,33 @@ class Controller:
         self.changes = pad.changes
         return self.exit_since is not None and pad.stamp - self.exit_since >= HOLD_SECONDS
 
+    def _wait_for_data(self, now, reason):
+        if self.wait_since is None:
+            self.wait_since = now
+            self.playing = False
+            self.route_stopped = self.travels
+            self.clear_since = None
+            self.gesture = ""
+            self.gesture_since = None
+            if self.session.moving or now < self.lock_until:
+                self.session.stop()
+        if self.pending_gesture and now - self.pending_gesture[1] >= 1.0:
+            self.pending_gesture = None
+            self.responded = True
+        if now - self.wait_since >= 3:
+            self.session.level()
+            self.look_sent = None
+            self.look_failed = True
+            self.last_seen = None
+        self.status = "继续按住 L1 退出互动" if self.exit_since is not None else reason
+
     def _check_clearance(self, inputs, now):
         if inputs.too_close:
             self.clear_since = None
             if not self.blocked:
                 self.blocked = True
                 # 不在障碍消失后自动恢复行走。原地手势可以自动恢复。
-                self.route_stopped = any(v != ZERO for v, _ in self.route)
+                self.route_stopped = self.travels
                 if self.session.moving or (now < self.lock_until and self.action != "Hello"):
                     self.session.stop()
                 if self.announce:
@@ -348,14 +420,48 @@ class Controller:
                 self.blocked = False
                 self.clear_since = None
 
-    def _interact(self, scene, now):
+    def _look(self, inputs, now):
+        """按控制周期等待姿态反馈，不阻塞 L1 和安全检查。"""
+        if self.look_failed:
+            self.status = "抬头未确认，仍可识别手势"
+            return
+        if not self.session.tilted:
+            if self.session.pose_started is None and inputs.error in (100, 1013):
+                self.session.request_pose()
+            started = self.session.pose_started
+            if started is not None and (inputs.error != POSE or inputs.sport_stamp <= started):
+                self.status = "等待进入姿态模式"
+                if now - started >= 1.5:
+                    self.session.level()
+                    self.look_failed = True
+                return
+            if not inputs.has_range(now):
+                self.session.level()
+                self.look_failed = True
+                return
+            self.session.look_up()
+            self.look_sent = self.session.clock()
+            self.status = "正在抬头"
+            return
+        if len(inputs.attitude) == 2 and inputs.attitude[1] <= -0.05:
+            self.status = "已抬头，等待手势"
+        elif now - self.look_sent >= 1.5:
+            self.session.level()
+            self.look_failed = True
+            self.status = "抬头未确认，仍可识别手势"
+        else:
+            self.status = "正在抬头"
+
+    def _interact(self, inputs, now):
+        scene = inputs.scene
         self.session.move(ZERO)
         self.status = "行人靠近，等待手势"
         self.last_seen = now
-        if self.look and not self.session.tilted and not self.responded:
-            self.session.look_up()
-            return
-        if self.blocked and scene.gesture not in ("", "palm"):
+        if self.look and not self.responded:
+            self._look(inputs, now)
+            if self.session.pose_started is not None and not self.session.tilted:
+                return
+        if self.blocked and inputs.has_range(now) and scene.gesture not in ("", "palm"):
             self.status = "请保持周围空旷，仍可抬头和招手"
             self.gesture = ""
             self.gesture_since = None
@@ -372,7 +478,37 @@ class Controller:
         if action.startswith("Dance") and not self.dance:
             self.status = "已识别舞蹈手势，舞蹈未启用"
             return
+        if self.session.pose_started is not None:
+            self.session.level()
+            self.pending_gesture = (self.gesture, self.session.clock())
+            self.status = "回正并确认测距"
+            return
         self.session.level()
+        self._perform(action, seconds, now)
+
+    def _confirm_gesture(self, inputs, now):
+        gesture, since = self.pending_gesture
+        scene = inputs.scene
+        if now - since >= 1.0:
+            self.pending_gesture = None
+            self.responded = True
+            self.status = "请放下手后重试"
+            return
+        if (not inputs.has_range(now) or inputs.range_stamp <= since
+                or inputs.sport_stamp <= since or scene.stamp <= since
+                or (len(inputs.attitude) == 2 and abs(inputs.attitude[1]) > .05)):
+            self.status = "回正并确认测距"
+            return
+        self.pending_gesture = None
+        if not scene.person or scene.gesture != gesture or (self.blocked and gesture != "palm"):
+            self.gesture = ""
+            self.gesture_since = None
+            self.responded = True
+            self.status = "请放下手后重试"
+            return
+        self._perform(*ACTIONS[gesture], now)
+
+    def _perform(self, action, seconds, now):
         self.session.action(action)
         self.action = action
         self.lock_until = now + seconds

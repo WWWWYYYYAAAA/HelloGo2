@@ -216,6 +216,7 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
     <div><small data-i18n="speed">平移速度</small><b id="speed">—</b><span>m/s</span></div>
     <div><small data-i18n="yaw">转向速度</small><b id="yaw">—</b><span>rad/s</span></div>
    </div>
+   <div class="reading"><small data-i18n="pitch">实际俯仰角</small><span id="pitch">—</span></div>
    <div class="reading"><small data-i18n="command">程序指令</small><span id="command">—</span></div>
   </article>
   <article>
@@ -368,6 +369,7 @@ function update(d){
  put('status',vision&&!live&&d.status==='数据正常'?t('cameraWaiting'):status);
  if(vision){camera(d.camera);return}
  put('mode',s?t('mode')+' '+s.mode:t('waiting'));
+ put('pitch',Number.isFinite(s?.pitch)?s.pitch.toFixed(1)+'°':null);
  put('command',msg(d.command));
  put('distance',fixed(d.distance));put('height',fixed(s?.height));
  put('speed',fixed(s && s.velocity.slice(0,2).every(Number.isFinite)?Math.hypot(...s.velocity.slice(0,2)):null));

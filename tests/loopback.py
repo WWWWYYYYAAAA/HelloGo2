@@ -73,6 +73,19 @@ def test_loopback(stack):
     assert [r[0] for r in requests] == [1027, 1003, 1008, 1003, 1027], requests
     assert json.loads(requests[0][1]) == {"data": False}
     assert json.loads(requests[-1][1]) == {"data": True}
+    requests.clear()
+    try:
+        session.acquire()
+        session.request_pose()
+        session.look_up()
+        session.level()
+        assert session.active and session.pose_started is None
+        assert [r[0] for r in requests] == [1027, 1003, 1028, 1007, 1007, 1003]
+        assert json.loads(requests[2][1]) == {"data": True}
+        assert json.loads(requests[3][1])["y"] == -0.15
+        assert json.loads(requests[4][1])["y"] == 0.0
+    finally:
+        session.release()
     camera = VideoClient()
     camera.Init()
     code, data = camera.GetImageSample()

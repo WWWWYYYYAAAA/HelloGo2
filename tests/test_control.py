@@ -62,10 +62,8 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(self.control.exit_since, 2.1)
 
     def test_stale_or_fault_requires_rearming(self):
-        for fault in (dict(distance=0), dict(distance=math.nan), dict(pad=None),
-                      dict(pad=Pad(0, L1)), dict(pad=Pad(1.3, L1, math.inf)),
-                      dict(range_stamp=0), dict(sport_stamp=0), dict(error=2),
-                      dict(scene=None), dict(scene=Scene(0))):
+        for fault in (dict(pad=None), dict(pad=Pad(0, L1)),
+                      dict(pad=Pad(1.3, L1, math.inf)), dict(sport_stamp=0), dict(error=2)):
             with self.subTest(fault=fault):
                 self.setUp()
                 self.arm()
@@ -164,6 +162,20 @@ class ControlTests(unittest.TestCase):
         self.sport.Move.assert_called_once()
         self.assertTrue(self.session.active)
 
+    def test_missing_perception_stops_route_without_handoff(self):
+        for change in (dict(distance=0), dict(distance=math.nan), dict(distance=-.1),
+                       dict(range_stamp=0), dict(scene=None), dict(scene=Scene(0))):
+            with self.subTest(change=change):
+                self.setUp()
+                self.arm()
+                self.step(12, 0)
+                self.step(13, 0, **change)
+                self.assertTrue(self.control.interacting)
+                self.assertEqual(self.sport.method_calls[-1], call.StopMove())
+                self.step(14, 0)
+                self.sport.Move.assert_called_once()
+                self.sport.SwitchJoystick.assert_called_once_with(False)
+
     def test_drive_requires_clearance(self):
         self.control.drive = True
         self.arm()
@@ -171,8 +183,7 @@ class ControlTests(unittest.TestCase):
         self.assertFalse(self.session.active)
 
     def test_faults_still_cancel(self):
-        for reason in (dict(pad=Pad(1.4, 0, changes=3, last_other=1.35)), dict(scene=None),
-                       dict(distance=-.1), dict(error=1)):
+        for reason in (dict(pad=Pad(1.4, 0, changes=3, last_other=1.35)), dict(error=1)):
             with self.subTest(reason=reason):
                 self.setUp()
                 self.control.announce = Mock()

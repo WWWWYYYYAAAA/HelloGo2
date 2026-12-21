@@ -49,6 +49,7 @@ class Detector:
         cv2.setNumThreads(2)
         self.net = cv2.dnn.readNetFromONNX(str(directory / "yolov8n.onnx"))
         self.hands = None
+        self.last_near = -math.inf
         if yolo_only:
             return
 
@@ -96,7 +97,14 @@ class Detector:
         inference_ms = (time.perf_counter() - started) * 1000
         boxes = tuple((x / width, y / height, w / width, h / height, score)
                       for x, y, w, h, score in people)
+        # 抬头会改变取景，已靠近的人无需在每一帧都越过初始门槛。
+        # 仍须本帧检测到人。画面中出现多人时保留严格的单人手势规则。
         near = [b for b in people if b[2] > 0.30 * width and b[3] > 0.50 * height]
+        if not near and len(people) == 1 and 0 <= stamp - self.last_near < 3:
+            if boxes[0][2] > 0.20 and boxes[0][3] > 0.40:
+                near = people
+        if near:
+            self.last_near = stamp
         scene = Scene(stamp, bool(near), boxes=boxes, inference_ms=inference_ms,
                       has_gestures=self.hands is not None)
         if self.hands is None or len(near) != 1:

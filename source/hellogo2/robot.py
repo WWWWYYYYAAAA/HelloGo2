@@ -111,6 +111,8 @@ class SportSession:
         self.sport = sport
         self.clock = clock
         self.active = False
+        self.pose_started = None
+        self.pose_until = -math.inf
         self.tilted = False
         self.moving = False
         self.audio = audio
@@ -134,13 +136,18 @@ class SportSession:
     def stop(self):
         self.call("StopMove")
         self.moving = False
+        if self.pose_started is not None:
+            self.pose_started = None
+            self.pose_until = self.clock() + 0.5
 
     def release(self):
         if not self.active:
             return
         try:
-            self.stop()
-            self.level()
+            try:
+                self.level(leave_pose=False)
+            finally:
+                self.stop()
         finally:
             # 即使停车 RPC 失败，也尝试归还手柄。
             self.call("SwitchJoystick", True)
@@ -154,15 +161,28 @@ class SportSession:
         elif self.moving:
             self.stop()
 
+    def request_pose(self):
+        # 此 Go2 在状态 100 下直接发送 Euler 返回成功，但机身不动。
+        code = self.sport.Pose(True)
+        # 此机型回执约 230 ms，接近 RPC 超时。超时后只等新状态，不重发。
+        if code not in (0, 3104):
+            raise RuntimeError(f"Pose(True) 失败，SDK 返回码 {code}")
+        self.command = "Pose" if code == 0 else "Pose (RPC 3104)"
+        self.pose_started = self.clock()
+
     def look_up(self):
-        self.call("BalanceStand")
-        self.tilted = True
+        if self.pose_started is None:
+            self.call("BalanceStand")
+        self.tilted = True  # 记录需要复位的目标，实际俯仰由 IMU 判断。
         self.call("Euler", 0.0, -0.15, 0.0)
 
-    def level(self):
+    def level(self, *, leave_pose=True):
         if self.tilted:
             self.call("Euler", 0.0, 0.0, 0.0)
             self.tilted = False
+        if leave_pose and self.pose_started is not None:
+            # 退出姿态控制，不调用 SwitchJoystick，不交还手柄。
+            self.stop()
 
     def action(self, name):
         self.call(name)

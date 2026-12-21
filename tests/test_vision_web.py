@@ -38,6 +38,18 @@ class VisionWebTests(unittest.TestCase):
         self.assertEqual(scene.boxes[0][:4], (0.25, 0.125, 0.5, 0.75))
         self.assertGreater(scene.inference_ms, 0)
 
+    def test_smaller_box_after_tilt_is_not_a_departure(self):
+        import numpy as np
+        frame = np.zeros((100, 100, 3), dtype=np.uint8)
+        close = [(20, 5, 42, 84, .92)]
+        smaller = [(25, 10, 24, 45, .83)]
+        with ExitStack() as stack, patch("cv2.dnn.readNetFromONNX"):
+            detector = Detector(Path("models"), stack, yolo_only=True)
+            with patch.object(detector, "people", side_effect=[
+                    smaller, close, smaller, [], smaller, smaller, smaller]):
+                flags = [detector.detect(frame, t).person for t in (0, 1, 2, 3, 4, 6, 9.1)]
+        self.assertEqual(flags, [False, True, True, False, True, True, False])
+
     def test_video_without_sport_or_pad(self):
         from source.hellogo2.control import Inputs
 
