@@ -353,9 +353,9 @@ function update(d){
  const s=d.sport,p=d.pad;
  const status=d.lost?t('lost'):(d.interacting?t('interactionOn')+' · ':'')+msg(d.status);
  const live=guide?d.streaming:!!d.camera&&!d.camera.held;
- $('link').classList.toggle('ok',vision?live:s?.error===0);
+ $('link').classList.toggle('ok',vision?live:!!s?.ready);
  put('connection',vision?t(live?'cameraLive':'cameraOffline'):
-     !s?t('offline'):s.error?t('error')+' '+s.error:t('online'));
+     !s?t('offline'):s.error?t(s.ready?'online':'motionBlocked')+' · '+s.error:t('online'));
  $('link').title=$('connection').textContent;
  put('network',d.interface?'Go2  /  '+d.interface:'Go2');
  if(guide){
@@ -371,8 +371,8 @@ function update(d){
  put('distance',fixed(d.distance));put('height',fixed(s?.height));
  put('speed',fixed(s && s.velocity.slice(0,2).every(Number.isFinite)?Math.hypot(...s.velocity.slice(0,2)):null));
  put('yaw',fixed(s?.velocity[2]));
- $('pad').classList.toggle('ok',!!p&&!p.via_state);
- put('padState',t(p?.via_state?'viaState':p?'connected':'disconnected'));
+ $('pad').classList.toggle('ok',!!p&&(!p.via_state||p.linked));
+ put('padState',t(p?.via_state?(p.linked?'idleFeed':'viaState'):p?'connected':'disconnected'));
  put('keys',p?p.keys.join(' + ')||t('unpressed'):null);
  for(const [id,i] of [['left',0],['right',2]]){
   const x=p?.axes[i], y=p?.axes[i+1], dot=$(id);

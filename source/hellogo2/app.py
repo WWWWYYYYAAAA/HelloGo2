@@ -130,7 +130,7 @@ def run(args):
                     status = f"视觉异常 {camera.error}"
                 if now - last_print > 0.5:
                     print(f"{status} | {inputs.pad} | 前方 {inputs.distance:.2f} m"
-                          f" | sport error={inputs.error} | {inputs.scene}", flush=True)
+                          f" | sport mode={inputs.mode} code={inputs.error} | {inputs.scene}", flush=True)
                     last_print = now
                 command = "只读监测"
             else:
@@ -139,7 +139,8 @@ def run(args):
                 if web:
                     web.interacting = controller.interacting
                 if status != last_status:
-                    print(status, flush=True)
+                    detail = f"（当前 {inputs.distance:.2f} m）" if status.startswith("前方距离不足") else ""
+                    print(status + detail, flush=True)
                     last_status = status
             if web:
                 display = replace(inputs, scene=camera.display_scene) if camera else inputs

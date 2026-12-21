@@ -41,11 +41,12 @@ def telemetry(inputs, status, command, interface, after=""):
                  sport=None, pad=None, distance=None, camera=None)
     if now - inputs.sport_stamp <= 0.5:
         state["sport"] = dict(mode=inputs.mode, error=inputs.error, height=number(inputs.height),
+                              ready=not inputs.sport_fault(now),
                               velocity=[number(x) for x in inputs.velocity])
     if now - inputs.range_stamp <= 0.5:
         state["distance"] = number(inputs.distance)
     if pad and now - pad.stamp <= 0.3:
-        state["pad"] = dict(via_state=pad.via_state, axes=[number(x) for x in pad.axes],
+        state["pad"] = dict(via_state=pad.via_state, linked=pad.linked, axes=[number(x) for x in pad.axes],
                             keys=[name for i, name in enumerate(BUTTONS) if pad.keys & (1 << i)])
     if scene and scene.jpeg and (scene.held or now - scene.stamp <= 0.75):
         camera = dict(stamp=str(scene.stamp), fps=number(scene.fps), boxes=scene.boxes,
@@ -148,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
             scene = inputs.scene
             data["streaming"] = bool(scene and not scene.held and time.monotonic() - scene.stamp <= 0.75 and scene.jpeg)
             if time.monotonic() - inputs.sport_stamp <= 0.5:
-                data["sport"] = dict(error=inputs.error)
+                data["sport"] = dict(error=inputs.error, ready=not inputs.sport_fault(time.monotonic()))
             content = json.dumps(data).encode()
             mime = "application/json"
         elif url.path == "/api/state":

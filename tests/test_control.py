@@ -56,7 +56,7 @@ class ControlTests(unittest.TestCase):
         self.sport.Move.assert_not_called()
 
     def test_stale_or_fault_requires_rearming(self):
-        for fault in (dict(distance=0.6), dict(distance=math.nan), dict(pad=None),
+        for fault in (dict(distance=0.4), dict(distance=math.nan), dict(pad=None),
                       dict(pad=Pad(0, L1)), dict(pad=Pad(1.3, L1, math.inf)),
                       dict(range_stamp=0), dict(sport_stamp=0), dict(error=2),
                       dict(scene=None), dict(scene=Scene(0))):

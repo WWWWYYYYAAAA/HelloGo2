@@ -1,5 +1,7 @@
 """Go2 SDK2 适配层。只有 SportSession 会发送高层运动请求。"""
 
+import math
+import struct
 import time
 from dataclasses import replace
 from threading import Lock
@@ -11,6 +13,39 @@ class Sensors:
     def __init__(self):
         self.lock = Lock()
         self.latest = Inputs()
+        self.remote = None
+        self.remote_tick = None
+        self.require_remote = False
+
+    def on_remote(self, msg):
+        # 本机 Go2 关机时仍发布 LowState，但手柄字段全零，bit_flag 从 4 变为 36。
+        data = bytes(msg.wireless_remote)
+        tick = getattr(msg, "tick", None)
+        flags = getattr(msg, "bit_flag", None)
+        with self.lock:
+            if flags in (4, 36):
+                self.require_remote = True
+            if (len(data) < 24 or data[:2] not in (b"UQ", b"\xfe\xef")
+                    or (self.require_remote and flags != 4)):
+                self.remote = None
+                self.remote_tick = None
+                if self.require_remote:
+                    self.latest = replace(self.latest, pad=None)
+                return
+            if tick is not None and tick == self.remote_tick:
+                return
+            # 只接受前进的设备时钟。重启、倒序或丢帧过久后重新确认。
+            linked = (flags == 4 and len(data) == 40 and data[:2] == b"UQ"
+                      and tick is not None and self.remote_tick is not None
+                      and 0 < (tick - self.remote_tick) % (1 << 32) <= 300)
+            self.remote_tick = tick
+            keys, lx, rx, ry, _, ly = struct.unpack_from("<H5f", data, 2)
+            axes = (lx, ly, rx, ry)
+            if not all(math.isfinite(x) and abs(x) <= 1 for x in axes):
+                self.remote = None
+                return
+            self.remote = Pad(time.monotonic(), keys, *axes, via_state=True,
+                              linked=linked)
 
     def on_pad(self, msg):
         with self.lock:
@@ -21,25 +56,39 @@ class Sensors:
 
     def on_range(self, msg):
         with self.lock:
-            self.latest = replace(self.latest, distance=msg.point.x, range_stamp=time.monotonic())
+            # 正无穷没有提供新距离。保留原时间戳，连续无回波仍会超时。
+            if msg.point.x != math.inf:
+                self.latest = replace(self.latest, distance=msg.point.x, range_stamp=time.monotonic())
 
     def on_sport(self, msg):
         with self.lock:
             self.latest = replace(self.latest, error=msg.error_code, sport_stamp=time.monotonic(),
                                   mode=msg.mode, height=msg.body_height,
+                                  attitude=tuple(msg.imu_state.rpy[:2]),
                                   velocity=(msg.velocity[0], msg.velocity[1], msg.yaw_speed))
 
     def snapshot(self, scene):
         with self.lock:
-            return replace(self.latest, scene=scene)
+            now = time.monotonic()
+            direct, remote = self.latest.pad, self.remote
+            if remote and now - remote.stamp > 0.30:
+                remote = None
+            if self.require_remote and not (remote and remote.linked):
+                direct = None
+            pad = direct
+            if remote and (not direct or now - direct.stamp > 0.30):
+                changes = direct.changes + int(direct.keys != remote.keys) if direct else 0
+                pad = replace(remote, changes=changes)
+            return replace(self.latest, scene=scene, pad=pad, remote=remote)
 
     def subscribe(self, stack):
         from unitree_sdk2py.core.channel import ChannelSubscriber
         from unitree_sdk2py.idl.geometry_msgs.msg.dds_ import PointStamped_
-        from unitree_sdk2py.idl.unitree_go.msg.dds_ import SportModeState_, WirelessController_
+        from unitree_sdk2py.idl.unitree_go.msg.dds_ import LowState_, SportModeState_, WirelessController_
 
         for topic, kind, callback in [
             ("rt/wirelesscontroller", WirelessController_, self.on_pad),
+            ("rt/lf/lowstate", LowState_, self.on_remote),
             ("rt/utlidar/range_info", PointStamped_, self.on_range),
             ("rt/sportmodestate", SportModeState_, self.on_sport),
         ]:

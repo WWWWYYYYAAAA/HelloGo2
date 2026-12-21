@@ -6,6 +6,8 @@ const labels = {
  voiceHint: ['进入和退出互动时，PC2 会播放英文提示。调节音量也会影响该音响的其他声音。','進入和退出互動時，PC2 會播放英文提示。調整音量也會影響此喇叭的其他聲音。','PC2 announces when gesture mode starts or ends. Volume changes also affect other audio on this speaker.'],
  volumeFooter: ['手柄切换模式 · 网页调音量','手把切換模式 · 網頁調音量','Controller for mode changes · Web volume control'],
  lastFrame: ['上一帧 · 正在重试','上一幀 · 正在重試','Last frame · Retrying…'],
+ motionBlocked: ['运动未就绪','運動未就緒','Motion not ready'],
+ idleFeed: ['手柄状态帧','手把狀態訊息','Controller state'],
  viaState: ['状态帧读数','狀態訊息讀數','State feed'],
  testControllerNotice: [
   '测试模式，手柄原厂功能仍有效',
@@ -170,6 +172,12 @@ const messages = {
  '只读':['唯讀','Read only'],
  '只读监测':['唯讀監測','Monitoring only'],
  '原厂手柄':['原廠手把','Native controller'],
+ '等待运动状态':['等待運動狀態','Waiting for motion data'],
+ '等待手柄连接确认':['等待確認手把連線','Waiting for controller link'],
+ '等待手柄按键确认':['等待確認手把按鍵','Waiting for direct button input'],
+ '请等待 Go2 静止':['請等待 Go2 靜止','Wait for Go2 to stop moving'],
+ '请检查机身高度和姿态':['請檢查機身高度和姿態','Check body height and orientation'],
+ '请先用手柄让 Go2 站稳并进入行走模式':['請先用手把讓 Go2 站穩並進入行走模式','Use the controller to stand Go2 in walking mode first'],
  '等待手柄':['等待手把','Waiting for controller'],
  '摇杆数据异常':['搖桿資料異常','Invalid stick data'],
  '测距缺失或无效':['測距缺失或無效','Range data missing or invalid'],
@@ -185,6 +193,7 @@ const messages = {
  '等待接管后的手柄数据':['等待接管後的手把資料','Waiting for controller data after takeover'],
  'SDK 手动':['SDK 手動','SDK manual'],
  '等待动作完成':['等待動作完成','Waiting for the action to finish'],
+ '原地等待行人':['原地等待行人','Standing by for a person'],
  '等待行人离开':['等待行人離開','Waiting for the area to clear'],
  '行人靠近，等待手势':['行人靠近，等待手勢','Person nearby. Waiting for a gesture.'],
  '已识别舞蹈手势，舞蹈未启用':['已辨識舞蹈手勢，舞蹈未啟用','Dance gesture detected. Dancing is off.'],
@@ -204,6 +213,12 @@ function translateMessage(text, index) {
  if(translated) return translated[index-1];
  const en=index===2;
  if(text.startsWith('轨迹 ')) return (en?'Route ':'軌跡 ')+text.slice(3);
+ if(text.startsWith('前方距离不足，需大于 ')){
+  return (en?'Front clearance must exceed ':'前方距離需大於 ')+text.slice(text.indexOf(' ')+1);
+ }
+ if(text.startsWith('运动状态不允许接管 ')){
+  return (en?'Motion state blocks control ':'運動狀態不允許接管 ')+text.slice(text.indexOf('('));
+ }
  if(text.startsWith('运动状态缺失或异常 ')){
   return (en?'Motion data missing or invalid ':'運動狀態缺失或異常 ')+text.slice(text.indexOf('('));
  }
