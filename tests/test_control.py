@@ -201,13 +201,68 @@ class ControlTests(unittest.TestCase):
         self.step(12, 0)
         self.assertFalse(self.session.active)
 
-    def test_no_unsafe_reentry(self):
+    def test_no_immediate_reentry(self):
         self.arm()
         self.step(12, 0)
         self.step(13, 0, axes=(.4, 0, 0, 0))
         self.assertFalse(self.control.interacting)
         self.step(14, 0)
         self.assertFalse(self.session.active)
+
+    def test_temporary_manual_then_center(self):
+        say = self.control.announce = Mock()
+        self.arm()
+        self.step(12, 0, person=True)
+        self.step(13, 0, axes=(0, .7, 0, 0))
+        self.assertTrue(self.control.manual_override)
+        self.assertFalse(self.session.active)
+        self.sport.SwitchJoystick.assert_called_with(True)
+        for i in range(14, 24):
+            self.step(i, 0, axes=(.3, 0, 0, 0))
+        self.step(24, 0)
+        self.step(25, 0, velocity=(.2, 0, 0))
+        for i in range(26, 31):
+            self.step(i, 0)
+        self.assertFalse(self.session.active)
+        self.step(31, 0)
+        self.step(32, 0)
+        self.assertTrue(self.control.interacting)
+        self.assertEqual(self.sport.SwitchJoystick.call_args_list,
+                         [call(False), call(True), call(False)])
+        self.sport.Move.assert_not_called()
+        self.assertEqual(say.call_args_list, [call("Gesture mode on."), call("Manual control."),
+                                             call("Gesture mode on.")])
+
+    def test_manual_cancel_no_auto_resume(self):
+        for fault in (dict(pad=None), dict(keys=1), dict(error=9)):
+            with self.subTest(fault=fault):
+                self.setUp()
+                self.arm()
+                self.step(12, 0)
+                self.step(13, 0, axes=(0, 0, 0, -.4))
+                self.step(14, **dict({"keys": 0}, **fault))
+                for i in range(15, 24):
+                    self.step(i, 0)
+                self.assertFalse(self.session.active)
+                self.assertFalse(self.control.manual_override)
+
+    def test_stick_during_action_never_causes_delayed_handoff(self):
+        for gesture in ("palm", "heart", "victory", "double_index"):
+            with self.subTest(gesture=gesture):
+                self.setUp()
+                self.control.dance = True
+                self.arm()
+                for i in range(12, 20):
+                    self.step(i, 0, True, gesture)
+                self.assertTrue(self.control.action)
+                end = int(10 * self.control.lock_until) + 3
+                for i in range(20, end):
+                    self.step(i, 0, axes=(0, -.75, 0, 0))
+                self.sport.SwitchJoystick.assert_called_once_with(False)
+                self.assertTrue(self.control.interacting)
+                self.step(end, 0)
+                self.step(end+1, 0, axes=(0, -.75, 0, 0))
+                self.assertTrue(self.control.manual_override)
 
     def test_dances_opt_in(self):
         self.arm()

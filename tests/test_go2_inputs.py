@@ -28,13 +28,13 @@ class Go2Inputs(unittest.TestCase):
         self.frame()
 
     def frame(self, keys=0, direct=False, flag=4, code=100, height=.32, distance=2.8,
-              speed=0., roll=0., tick=None, gesture="", person=False, pitch=.03, boxes=(), camera=True):
+              speed=0., roll=0., tick=None, gesture="", person=False, pitch=.03, boxes=(), camera=True, lx=0.):
         self.now += .05
-        raw = struct.pack("<2sH5f16x", b"UQ", keys, 0, 0, 0, 0, 0)
+        raw = struct.pack("<2sH5f16x", b"UQ", keys, lx, 0, 0, 0, 0)
         self.sensors.on_remote(SimpleNamespace(wireless_remote=raw if flag == 4 else bytes(40),
                                                bit_flag=flag, tick=tick or round(self.now * 1000)))
         if direct:
-            self.sensors.on_pad(SimpleNamespace(keys=keys, lx=0, ly=0, rx=0, ry=0))
+            self.sensors.on_pad(SimpleNamespace(keys=keys, lx=lx, ly=0, rx=0, ry=0))
         self.sensors.on_sport(SimpleNamespace(error_code=code, mode=0, body_height=height,
                               imu_state=SimpleNamespace(rpy=(roll, pitch, .1)),
                               velocity=(speed, 0, 0), yaw_speed=0))
@@ -176,10 +176,11 @@ class Go2Inputs(unittest.TestCase):
         self.assertTrue(self.ctrl.interacting)
         self.assertTrue(self.ctrl.blocked)
         self.sport.Pose.assert_called_once_with(True)
-        self.sport.BalanceStand.assert_not_called()
+        self.assertGreater(self.sport.BalanceStand.call_count, 1)
         self.sport.Euler.assert_any_call(0., -.78, 0.)
         self.sport.Hello.assert_called_once()
-        self.sport.Move.assert_not_called()
+        self.sport.Move.assert_called_once_with(0., 0., 0.)
+        self.assertEqual(self.sport.method_calls[-1], call.Hello())
         self.assertEqual(say.call_args_list, [call("Gesture mode on."),
                                               call("Please keep the area clear.")])
         self.frame(direct=True, distance=.4)
@@ -282,7 +283,8 @@ class Go2Inputs(unittest.TestCase):
             self.frame(person=i % 6 != 0, code=1091, distance=math.inf, pitch=-.065)
         self.assertEqual(self.ctrl.status, "已抬头，等待手势")
         self.sport.Pose.assert_called_once_with(True)
-        self.sport.Euler.assert_called_once_with(0., -.78, 0.)
+        self.assertEqual(self.sport.method_calls[-480:],
+                         [call.BalanceStand(), call.Euler(0., -.78, 0.)] * 240)
         self.sport.StopMove.assert_called_once()
         self.assertTrue(self.ctrl.interacting)
         self.frame(person=True, code=1091, pitch=-.14)
@@ -431,12 +433,95 @@ class Go2Inputs(unittest.TestCase):
         for _ in range(40):
             sample()
         self.assertAlmostEqual(self.now - self.ctrl.empty_since, 1.95)
-        self.sport.Euler.assert_called_once_with(0., -.78, 0.)
+        self.assertEqual(self.sport.method_calls[-80:],
+                         [call.BalanceStand(), call.Euler(0., -.78, 0.)] * 40)
         self.sport.Pose.assert_called_once_with(True)
+        self.assertNotIn(call(0., 0., 0.), self.sport.Euler.call_args_list)
         sample()
-        self.assertEqual(self.sport.Euler.call_args_list,
-                         [call(0., -.78, 0.), call(0., 0., 0.)])
+        self.assertEqual(self.sport.method_calls[-2:], [call.Euler(0., 0., 0.), call.StopMove()])
         self.assertTrue(self.ctrl.interacting)
         self.sport.SwitchJoystick.assert_called_once_with(False)
         self.frame()
         self.assertEqual(self.ctrl.status, "原地等待行人")
+
+    def test_refresh_without_camera_frame_change_and_stop_on_exit(self):
+        self.ctrl.look = True
+        self.enter()
+        self.sport.reset_mock()
+        self.frame(person=True)
+        self.frame(person=True, code=1091)
+        pair = [call.BalanceStand(), call.Euler(0., -.78, 0.)]
+        self.assertEqual(self.sport.method_calls, [call.Move(0., 0., 0.), call.Pose(True)] + pair)
+        self.sport.reset_mock()
+        frame = Scene(self.now, True)
+        x = self.sensors.snapshot(frame)
+        for i in range(25):
+            self.now += .02
+            if i % 5 == 0:
+                frame = Scene(self.now, True)
+            pad = replace(x.pad, stamp=self.now)
+            self.ctrl.tick(self.now, replace(x, pad=pad, remote=pad, sport_stamp=self.now,
+                                            scene=frame, attitude=(0., -.28)))
+        self.assertEqual(self.sport.method_calls, pair * 25)
+        self.sport.reset_mock()
+        for _ in range(22):
+            self.frame(L1, direct=True, person=True, code=1091, pitch=-.28)
+        self.assertNotIn(call.Euler(0., -.78, 0.), self.sport.method_calls)
+        self.assertFalse(self.ctrl.interacting)
+
+    def test_temporary_handoff_in_pose(self):
+        self.pose_without_range()
+        self.frame(code=1091, pitch=-.25, lx=.5, direct=True)
+        self.assertTrue(self.ctrl.manual_override)
+        self.assertEqual(self.sport.method_calls[-3:],
+                         [call.Euler(0., 0., 0.), call.StopMove(), call.SwitchJoystick(True)])
+        for _ in range(20):
+            self.frame(code=1015, speed=.2, lx=.3, direct=True)
+        for i in range(14):
+            self.frame(direct=i < 6)
+        self.assertTrue(self.ctrl.interacting)
+        self.assertFalse(self.ctrl.manual_override)
+        self.sport.SwitchJoystick.assert_called_with(False)
+
+    def test_hello_feedback_lasts_longer_than_lock(self):
+        self.enter()
+        for _ in range(12):
+            self.frame(gesture="palm")
+        self.sport.reset_mock()
+        for _ in range(120):
+            self.frame(code=1006, distance=math.inf, camera=False)
+        self.assertTrue(self.ctrl.interacting)
+        self.assertEqual(self.sport.method_calls, [])
+        self.frame()
+        self.assertTrue(self.ctrl.interacting)
+
+    def test_action_reply_timeout_never_resends_or_releases(self):
+        from concurrent.futures import Future
+        self.enter()
+        future = Future()
+        self.session.worker = Mock()
+        self.session.worker.submit.return_value = future
+        for _ in range(12):
+            self.frame(gesture="palm")
+        for _ in range(115):
+            self.frame(code=1006, camera=False, distance=math.inf)
+        self.assertTrue(self.ctrl.interacting)
+        future.set_result(3104)
+        with patch("builtins.print") as output:
+            self.frame(code=1006)
+            output.assert_called_once()
+        self.frame()
+        self.assertTrue(self.ctrl.interacting)
+        self.session.worker.submit.assert_called_once_with(self.sport.Hello)
+        self.sport.SwitchJoystick.assert_called_once_with(False)
+        self.sport.StopMove.assert_called_once()
+
+    def test_ready_gesture_survives_camera_reframing(self):
+        self.pose_without_range()
+        for _ in range(12):
+            self.frame(code=1091, gesture="palm", distance=math.inf, pitch=-.27)
+        for _ in range(20):
+            self.frame(person=True, pitch=-.052)
+        self.sport.Hello.assert_not_called()
+        self.frame(person=True, pitch=-.03)
+        self.sport.Hello.assert_called_once()

@@ -1,6 +1,26 @@
 # 让 Go2 说英语
 
-把 Lenovo MCP01 插在 Go2 的 PC2 上。PC2 在本地合成语音、播放录音和调音量。其他电脑通过 Unitree SDK2 Python 和 Cyclone DDS 发文字。全程无需 ROS，也不会发送运动指令。
+音响可以接在运行 HelloGo2 的本机，也可以接在 Go2 的 PC2 上。播放端使用同一个 DDS 服务合成语音、播放 WAV 和调音量。音响服务无需 ROS，不发送运动指令。
+
+## 音响和控制程序在同一台电脑
+
+已安装并启动音响服务时，直接运行原来的 `python3 scripts/main.py eth0` 即可。把 `eth0` 换成连接 Go2 的网卡名。若手动启动服务，在本机另一个终端执行下列命令。MCP01 使用默认输出，桌面音响可加 `--sink @DEFAULT_SINK@`。
+
+```bash
+python3 -m tools.speaker serve eth0
+```
+
+发送和接收进程使用相同网卡、DDS 域及话题，无需填写 IP。默认域为 0。本机和 PC2 若同时订阅这三个话题，两端都会收到相同的指令。只想在本机试音时使用下方的回环测试，避免把指令发到机器人网络。
+
+```bash
+# 终端一
+python3 -m tools.speaker serve lo --domain 88
+# 终端二
+python3 -m tools.speaker play lo Hello --domain 88
+python3 -m tools.speaker volume lo 20 --domain 88
+```
+
+`main.py` 默认通过 `rt/hellogo2/speaker/play` 发送动作名称，音响服务按名称播放录音。模式提示使用 `rt/hellogo2/speaker/say`，网页滑块使用 `rt/hellogo2/speaker/volume`。显式传入 `--audio Audio/` 时，动作音效改从本机声卡输出，模式提示仍通过 DDS 发送。
 
 ## PC2 精简部署（推荐）
 
@@ -41,7 +61,7 @@ python3 -m tools.speaker play eth0 Hello
 python3 -m tools.speaker volume eth0 0
 ```
 
-在 `python3 scripts/web_test.py eth0` 或 `python3 scripts/main.py eth0` 的 Dashboard 里，拖动音量滑块即可发送指令。进入和退出手势互动时，main.py 会在后台向 PC2 发送英文提示，驾驶和测试脚本不会触发切换。
+在 `python3 scripts/web_test.py eth0` 或 `python3 scripts/main.py eth0` 的 Dashboard 里，拖动音量滑块即可发送指令。进入和退出手势互动时，main.py 会在后台通过 DDS 发送英文提示，驾驶和测试脚本不会触发切换。
 
 MCP01 的硬件音量最高为 100%。101–200% 会把硬件保持在上限，并在播放时对本服务的 16 位 PCM 音频施加 1.01–2 倍软件增益。峰值经过软限幅。实际响度取决于原录音，200% 不代表听起来响两倍。建议先用低音量测试。
 

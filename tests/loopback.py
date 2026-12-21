@@ -3,6 +3,7 @@
 import json
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -14,8 +15,12 @@ from unitree_sdk2py.idl.default import (
     geometry_msgs_msg_dds__PointStamped_, unitree_go_msg_dds__SportModeState_)
 from unitree_sdk2py.idl.unitree_api.msg.dds_ import Request_, Response_, ResponseHeader_, ResponseStatus_
 from unitree_sdk2py.idl.unitree_go.msg.dds_ import WirelessController_
+from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools import speaker
+from hellogo2.app import voice_prompts
 from hellogo2.robot import Sensors, SportSession, connect_sport
 from hellogo2.vision import decode
 
@@ -32,6 +37,7 @@ def test_loopback(stack):
         return pub
 
     requests = []
+    slow_handoff = False
     response = publisher("rt/api/sport/response", Response_)
     image_response = publisher("rt/api/videohub/response", Response_)
     image = cv2.imencode(".jpg", np.zeros((24, 32, 3), np.uint8))[1].tolist()
@@ -39,6 +45,10 @@ def test_loopback(stack):
     def handle(request):
         identity = request.header.identity
         requests.append((identity.api_id, request.parameter))
+        # 模拟动作执行完才回复，以及交还手柄晚于原有 250 ms 超时。
+        if identity.api_id == 1016 or (identity.api_id == 1027 and
+                                       json.loads(request.parameter)["data"] and slow_handoff):
+            time.sleep(0.40)
         header = ResponseHeader_(identity, ResponseStatus_(0))
         if not request.header.policy.noreply:
             if identity.api_id == 1001:
@@ -77,15 +87,41 @@ def test_loopback(stack):
     try:
         session.acquire()
         session.request_pose()
-        session.look_up()
+        for _ in range(5):
+            session.look_up()
         session.level()
         assert session.active and session.pose_started is None
-        assert [r[0] for r in requests] == [1027, 1003, 1028, 1007, 1007, 1003]
-        assert json.loads(requests[2][1]) == {"data": True}
-        assert json.loads(requests[3][1])["y"] == -0.78
-        assert json.loads(requests[4][1])["y"] == 0.0
+        assert [r[0] for r in requests] == [1027, 1003, 1008, 1028] + [1002, 1007] * 5 + [1007, 1003]
+        assert json.loads(requests[2][1]) == {"x": 0., "y": 0., "z": 0.}
+        assert json.loads(requests[3][1]) == {"data": True}
+        assert all(json.loads(r[1])["y"] == -0.78 for r in requests[5:-2:2])
+        assert json.loads(requests[-2][1])["y"] == 0.0
     finally:
         session.release()
+    requests.clear()
+    slow_handoff = True
+    worker = stack.enter_context(ThreadPoolExecutor(max_workers=1))
+    clips = []
+    receiver = ChannelSubscriber(speaker.PLAY, String_)
+    receiver.Init(lambda msg: clips.append(msg.data), 10)
+    stack.callback(receiver.Close)
+    play = voice_prompts(speaker, stack, clips=True)
+    session = SportSession(session.sport, action_client=connect_sport(timeout=10.0),
+                           worker=worker, audio=play)
+    try:
+        session.acquire()
+        session.action("Hello")
+        assert session.action_pending()
+        assert session.pending.result(timeout=2) == 0
+        assert not session.action_pending()
+    finally:
+        session.release()
+    assert [r[0] for r in requests] == [1027, 1003, 1016, 1003, 1027], requests
+    assert clips == ["Hello"], clips
+    for name in ("Heart", "Dance1", "Dance2"):
+        play(name).result(timeout=1)
+        time.sleep(.05)
+    assert clips == ["Hello", "Heart", "Dance1", "Dance2"], clips
     camera = VideoClient()
     camera.Init()
     code, data = camera.GetImageSample()

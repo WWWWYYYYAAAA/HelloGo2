@@ -109,8 +109,11 @@ class Sensors:
 
 
 class SportSession:
-    def __init__(self, sport, clock=time.monotonic, audio=None):
+    def __init__(self, sport, clock=time.monotonic, audio=None, *, action_client=None, worker=None):
         self.sport = sport
+        self.action_client = action_client if action_client is not None else sport
+        self.worker = worker
+        self.pending = None
         self.clock = clock
         self.active = False
         self.pose_started = None
@@ -120,8 +123,8 @@ class SportSession:
         self.audio = audio
         self.command = "原厂手柄"
 
-    def call(self, method, *args):
-        code = getattr(self.sport, method)(*args)
+    def call(self, method, *args, client=None):
+        code = getattr(self.sport if client is None else client, method)(*args)
         if code != 0:
             raise RuntimeError(f"{method}{args} 失败，SDK 返回码 {code}")
 
@@ -152,7 +155,7 @@ class SportSession:
                 self.stop()
         finally:
             # 即使停车 RPC 失败，也尝试归还手柄。
-            self.call("SwitchJoystick", True)
+            self.call("SwitchJoystick", True, client=self.action_client)
             self.active = False
             self.command = "原厂手柄"
 
@@ -165,6 +168,7 @@ class SportSession:
 
     def request_pose(self):
         # 此 Go2 在状态 100 下直接发送 Euler 返回成功，但机身不动。
+        self.call("Move", *ZERO)
         code = self.sport.Pose(True)
         # 此机型回执约 230 ms，接近 RPC 超时。超时后只等新状态，不重发。
         if code not in (0, 3104):
@@ -173,8 +177,8 @@ class SportSession:
         self.pose_started = self.clock()
 
     def look_up(self):
-        if self.pose_started is None:
-            self.call("BalanceStand")
+        # 与 deploy_robot_1Dec/cpp_vel_controller 一致，每轮先平衡站立再发姿态。
+        self.call("BalanceStand")
         self.tilted = True  # 记录需要复位的目标，实际俯仰由 IMU 判断。
         self.call("Euler", 0.0, LOOK_PITCH, 0.0)
 
@@ -186,16 +190,35 @@ class SportSession:
             # 退出姿态控制，不调用 SwitchJoystick，不交还手柄。
             self.stop()
 
+    def action_pending(self):
+        if self.pending is None:
+            return False
+        if not self.pending.done():
+            return True
+        result, self.pending = self.pending, None
+        code = result.result()
+        if code:
+            # 超时不代表未执行。不得补发长动作，也不要因迟到的回执交还手柄。
+            print(f"{self.action_name} 回执 {code}，不重复发送", flush=True)
+        return False
+
     def action(self, name):
-        self.call(name)
+        if self.pending is not None:
+            raise RuntimeError("已有动作等待回执")
         if self.audio:
             self.audio(name)
+        if self.worker is None:
+            self.call(name)
+        else:
+            self.action_name = name
+            self.pending = self.worker.submit(getattr(self.action_client, name))
+            self.command = name
 
 
-def connect_sport():
+def connect_sport(timeout=0.25):
     from unitree_sdk2py.go2.sport.sport_client import SportClient
 
     sport = SportClient()
-    sport.SetTimeout(0.25)
+    sport.SetTimeout(timeout)
     sport.Init()
     return sport

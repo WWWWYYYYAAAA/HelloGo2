@@ -3,7 +3,7 @@ const locales = ['zh-CN', 'zh-TW', 'en'];
 const labels = {
  interactionOn: ['手势互动中 · 再长按 L1 一秒退出','手勢互動中 · 再長按 L1 一秒退出','Gesture mode on · Hold L1 for 1s to exit'],
  voiceTitle: ['语音提示音量','語音提示音量','Voice prompt volume'],
- voiceHint: ['进入和退出互动时，PC2 会播放英文提示。调节音量也会影响该音响的其他声音。','進入和退出互動時，PC2 會播放英文提示。調整音量也會影響此喇叭的其他聲音。','PC2 announces when gesture mode starts or ends. Volume changes also affect other audio on this speaker.'],
+ voiceHint: ['进入和退出互动时，音响会播放英文提示。调节音量也会影响该音响的其他声音。','進入和退出互動時，音響會播放英文提示。調整音量也會影響此喇叭的其他聲音。','The speaker announces when gesture mode starts or ends. Volume changes also affect other audio on this speaker.'],
  volumeFooter: ['手柄切换模式 · 网页调音量','手把切換模式 · 網頁調音量','Controller for mode changes · Web volume control'],
  lastFrame: ['上一帧 · 正在重试','上一幀 · 正在重試','Last frame · Retrying…'],
  motionBlocked: ['运动未就绪','運動未就緒','Motion not ready'],
@@ -16,19 +16,19 @@ const labels = {
  ],
  testFooter: ['只读取机器人状态 · 可控制音响','僅讀取機器人狀態 · 可控制音響','Robot monitoring · Speaker controls'],
  program_test: [
-  'web_test.py 无需按 L1。页面只显示手柄输入，原厂按键仍有效。网页只向 PC2 音响发送指令。下方的运动说明仅适用于单独启动的控制程序。',
-  'web_test.py 不需要按 L1。頁面只顯示手把輸入，原廠按鍵仍有效。網頁只向 PC2 音響傳送指令。下方的運動說明僅適用於另外啟動的控制程式。',
-  'You do not need to hold L1 in web_test.py. This page only sends speaker requests to PC2. The controller still operates Go2 directly. The movement instructions below apply only to separate control programs.'
+  'web_test.py 无需按 L1。页面只显示手柄输入，原厂按键仍有效。网页只向 DDS 音响发送指令。下方的运动说明仅适用于单独启动的控制程序。',
+  'web_test.py 不需要按 L1。頁面只顯示手把輸入，原廠按鍵仍有效。網頁只向 DDS 音響傳送指令。下方的運動說明僅適用於另外啟動的控制程式。',
+  'You do not need to hold L1 in web_test.py. This page only sends speaker requests over DDS. The controller still operates Go2 directly. The movement instructions below apply only to separate control programs.'
  ],
  speaker: ['音响','音響','Speaker'],
- speakerHint: ['声音从 PC2 的音响播放。首次试音建议从低音量开始。','聲音從 PC2 的音響播放。首次試音建議從低音量開始。','Audio plays on the PC2 speaker. Start at a low volume.'],
+ speakerHint: ['声音从 DDS 音响播放。首次试音建议从低音量开始。','聲音從 DDS 音響播放。首次試音建議從低音量開始。','Audio plays on the DDS speaker. Start at a low volume.'],
  accessCode: ['输入启动网页的终端显示的测试码','輸入啟動網頁的終端機顯示的測試碼','Enter the speaker code shown in the server terminal'],
  speech: ['朗读文字','朗讀文字','Text to speech'],
  speak: ['朗读','朗讀','Speak'],
- speechHint: ['最多 120 个字符。中文需要 PC2 安装中文语音模型。','最多 120 個字元。中文需要 PC2 安裝中文語音模型。','Up to 120 characters. Chinese requires a Chinese voice model on PC2.'],
+ speechHint: ['最多 120 个字符。中文需要音响主机安装中文语音模型。','最多 120 個字元。中文需要音響主機安裝中文語音模型。','Up to 120 characters. Chinese requires a Chinese voice model on the speaker host.'],
  recording: ['点播录音','播放錄音','Audio clip'],
  playClip: ['播放','播放','Play'],
- clipHint: ['PC2 需备有对应的 WAV 录音。','PC2 需備有對應的 WAV 錄音。','The selected WAV file must be on PC2.'],
+ clipHint: ['音响主机需备有对应的 WAV 录音。','音響主機需備有對應的 WAV 錄音。','The selected WAV file must be on the speaker host.'],
  volume: ['目标音量','目標音量','Target volume'],
  mute: ['静音','靜音','Mute'],
  volumeHint: ['拖动即生效。超过 100% 使用软件增益，最高 200%。','拖曳即生效。超過 100% 使用軟體增益，最高 200%。','Drag to adjust immediately. Above 100%, software gain boosts audio up to 200%.'],
@@ -36,11 +36,11 @@ const labels = {
  invalidCode: ['请检查终端显示的测试码和访问地址。','請檢查終端機顯示的測試碼和存取網址。','Check the speaker code and the address in your browser.'],
  invalidAudio: ['请检查文字、录音名称或音量。','請檢查文字、錄音名稱或音量。','Check the text, clip name or volume.'],
  speakerBusy: ['上一条指令仍在发送，请稍后再试。','上一條指令仍在傳送，請稍後再試。','Another command is being sent. Please wait.'],
- sending: ['正在发送到 PC2…','正在傳送到 PC2…','Sending to PC2…'],
+ sending: ['正在通过 DDS 发送…','正在透過 DDS 傳送…','Sending over DDS…'],
  volumeSent: ['音量指令已发至 DDS，设备未返回实际音量。','音量指令已傳送至 DDS，裝置未回報實際音量。','Volume request sent over DDS. The device does not report the actual level.'],
- audioSent: ['已通过 DDS 发送，请听 PC2 音响确认播放。','已透過 DDS 傳送，請聽 PC2 音響確認播放。','Sent over DDS. Listen to the PC2 speaker to confirm playback.'],
+ audioSent: ['已通过 DDS 发送，请听音响确认播放。','已透過 DDS 傳送，請聽音響確認播放。','Sent over DDS. Listen to the speaker to confirm playback.'],
  speakerUnknown: ['未收到网页服务的响应，请先确认是否已播放。','未收到網頁服務的回應，請先確認是否已播放。','No response from the web server. Check playback before retrying.'],
- speakerUnavailable: ['发送失败。请检查 PC2 音响服务、网卡和 DDS 域。','傳送失敗。請檢查 PC2 音響服務、網路介面和 DDS 域。','Could not send. Check the PC2 speaker service, network interface and DDS domain.'],
+ speakerUnavailable: ['发送失败。请检查 DDS 音响服务、网卡和 DDS 域。','傳送失敗。請檢查 DDS 音響服務、網路介面和 DDS 域。','Could not send. Check the DDS speaker service, network interface and DDS domain.'],
  unavailable: ['未启用','未啟用','Off'],
  language: ['切换语言','切換語言','Language'],
  dashboard: ['仪表盘','儀表板','Dashboard'],
@@ -98,9 +98,9 @@ const labels = {
  ],
  hold: ['长按 L1 一秒进入互动','長按 L1 一秒進入互動','Hold L1 for one second to enter gesture mode'],
  holdText: [
-  '运行 main.py 时，先松开所有按键，让摇杆回中。单独长按 L1 一秒，看到“手势互动中”后松手。PC2 会提示“Gesture mode on”。松手后互动和已加载的轨迹会继续。',
-  '執行 main.py 時，先放開所有按鍵，讓搖桿回到中央。單獨長按 L1 一秒，看到「手勢互動中」後放手。PC2 會提示「Gesture mode on」。放手後互動與已載入的路徑會繼續。',
-  'In main.py, release all buttons and center the sticks. Hold only L1 for one second. Release it when the dashboard shows “Gesture mode on”. PC2 announces the change. Interaction and any loaded route continue after release.'
+  '运行 main.py 时，先松开所有按键，让摇杆回中。单独长按 L1 一秒，看到“手势互动中”后松手。音响会提示“Gesture mode on”。松手后互动和已加载的轨迹会继续。',
+  '執行 main.py 時，先放開所有按鍵，讓搖桿回到中央。單獨長按 L1 一秒，看到「手勢互動中」後放手。音響會提示「Gesture mode on」。放手後互動與已載入的路徑會繼續。',
+  'In main.py, release all buttons and center the sticks. Hold only L1 for one second. Release it when the dashboard shows “Gesture mode on”. The speaker announces the change. Interaction and any loaded route continue after release.'
  ],
  face: ['面向相机，张开一只手','面向相機，張開一隻手','Face the camera and open one hand'],
  faceText: [
@@ -109,6 +109,11 @@ const labels = {
   'Take turns standing where your teacher indicates. When the dashboard says “Person nearby”, hold your open palm inside the blue box for about half a second. Go2 keeps its head up until no one has been in view for two seconds.'
  ],
  response: ['看回应，再放下手','看回應，再放下手','Wait for Go2 to respond'],
+ manualText: [
+  '空闲时推杆会立即交给原厂手柄。松开按键，摇杆回中且站稳半秒后自动恢复互动。动作期间推杆不会切换模式，动作结束后请先回中。',
+  '待命時推動搖桿會立即交給原廠手把。放開按鍵，搖桿回中且站穩半秒後自動恢復互動。動作期間推桿不會切換模式，動作結束後請先回中。',
+  'Between actions, moving a stick immediately gives control to the controller. Release all buttons and center the sticks. Gestures resume after Go2 stands still for half a second. Stick input during an action is ignored until you center the sticks.'
+ ],
  responseText: [
   '等 Go2 完成动作，放下手让识别结果回到“无”，再做下一次手势。',
   '等 Go2 完成動作，放下手讓辨識結果回到「無」，再做下一個手勢。',
@@ -121,9 +126,9 @@ const labels = {
  ],
  finish: ['结束互动','結束互動','Ending the interaction'],
  finishText: [
-  '松开后再单独长按 L1 一秒请求停车并退出。短按不会退出。PC2 会提示“Gesture mode off”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。',
-  '放開後再單獨長按 L1 一秒要求停止並退出。短按不會退出。PC2 會提示「Gesture mode off」。確認動作結束且控制權已交回手把後再靠近。關閉網頁不會停止機器人。',
-  'Release L1, then hold it alone again for one second to request a stop and exit. A tap will not exit. PC2 announces “Gesture mode off”. Wait for the action to finish and control to return to the controller before approaching. Closing this page will not stop the robot.'
+  '松开后再单独长按 L1 一秒请求停车并退出。短按不会退出。音响会提示“Gesture mode off”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。',
+  '放開後再單獨長按 L1 一秒要求停止並退出。短按不會退出。音響會提示「Gesture mode off」。確認動作結束且控制權已交回手把後再靠近。關閉網頁不會停止機器人。',
+  'Release L1, then hold it alone again for one second to request a stop and exit. A tap will not exit. The speaker announces “Gesture mode off”. Wait for the action to finish and control to return to the controller before approaching. Closing this page will not stop the robot.'
  ],
  gestures: ['手势与动作','手勢與動作','Gestures and actions'],
  openPalm: ['单手张开，掌心向前','單手張開，掌心向前','Show one open palm'],
@@ -164,7 +169,7 @@ const labels = {
   '目前為唯讀監測。你可以查看辨識結果，Go2 不會根據手勢做動作。',
   'Monitoring only. You can see detections, but Go2 will not respond to gestures.'
  ],
- program_main: ['由老师用手柄切换互动模式。网页可调节 PC2 音量。','由老師用手把切換互動模式。網頁可調整 PC2 音量。','Your teacher switches gesture mode with L1. Use the dashboard to adjust PC2 volume.'],
+ program_main: ['由老师用手柄切换互动模式。网页可调节音量。','由老師用手把切換互動模式。網頁可調整音量。','Your teacher switches gesture mode with L1. Use the dashboard to adjust speaker volume.'],
  program_drive: ['当前为低速驾驶。由手柄控制移动，手势不会触发动作。','目前為低速駕駛。由手把控制移動，手勢不會觸發動作。','Low-speed driving. Use the controller to move. Gestures will not trigger actions.'],
  program_vision: ['当前仅测试相机和 YOLO 行人检测，不读取手柄或控制机器人。','目前僅測試相機與 YOLO 行人偵測，不讀取手把或控制機器人。','Camera and YOLO test. This program only detects people. It neither reads the controller nor commands Go2.'],
  noService: ['未连接到服务，请先检查终端中的程序。','未連線到服務，請先檢查終端機中的程式。','Service unavailable. Check the program in the terminal.']
@@ -193,6 +198,9 @@ const messages = {
  '控制循环超时':['控制迴圈逾時','Control loop timed out'],
  '原厂手动，单独长按 L1 接管':['原廠手動，單獨長按 L1 接管','Manual control. Hold only L1 to take over.'],
  '已交还手柄，等待动作冷却':['已交還手把，等待動作冷卻','Control returned. Waiting for the cooldown.'],
+ '临时手动，回中后恢复互动':['暫時手動，回中後恢復互動','Manual control. Center the sticks to resume gestures.'],
+ '摇杆已回中，等待站稳':['搖桿已回中，等待站穩','Sticks centered. Waiting for Go2 to stand still.'],
+ '请回中摇杆后再操作':['請讓搖桿回中再操作','Center the sticks before using them again'],
  '请松开所有按键并回中':['請放開所有按鍵並讓搖桿回到中央','Release all buttons and center both sticks'],
  '确认 L1 长按':['確認 L1 長按','Keep holding L1'],
  '按键已变化，请重新回中':['按鍵已變更，請讓搖桿回到中央','Button input changed. Center both sticks again.'],

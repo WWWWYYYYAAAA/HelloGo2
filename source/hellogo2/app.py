@@ -60,18 +60,19 @@ def audio_player(directory, stack):
     return play
 
 
-def voice_prompts(speaker, stack):
+def voice_prompts(speaker, stack, *, clips=False):
     """语音在独立线程中发送，音响不在线也不阻塞运动循环。"""
     from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
 
-    publisher = speaker.create_publisher(speaker.SAY)
+    topic = speaker.PLAY if clips else speaker.SAY
+    publisher = speaker.create_publisher(topic)
     stack.callback(publisher.Close)
     worker = stack.enter_context(ThreadPoolExecutor(max_workers=1))
 
     def send(text):
         try:
-            if not publisher.Write(String_(text), 0.4):
-                print("语音未送达，请检查 PC2 音响服务。", flush=True)
+            if not publisher.Write(String_(speaker.check(topic, text)), 0.4):
+                print(f"{topic} 未送达，请检查 PC2 音响服务。", flush=True)
         except Exception as error:
             print(f"发送语音提示失败，{error}", flush=True)
 
@@ -106,7 +107,13 @@ def run(args):
         if not args.monitor:
             play = audio_player(args.audio, stack) if args.audio else None
             announce = voice_prompts(args.speaker, stack) if args.speaker else None
-            session = SportSession(connect_sport(), audio=play)
+            if args.speaker and play is None:
+                play = voice_prompts(args.speaker, stack, clips=True)
+            # 与参考工程一致，长动作和交还手柄允许等待 10 秒。独立客户端
+            # 避免招手等动作阻塞姿态刷新、网页和 L1 退出检测。
+            worker = None if args.drive else stack.enter_context(ThreadPoolExecutor(max_workers=1))
+            session = SportSession(connect_sport(), audio=play, worker=worker,
+                                   action_client=connect_sport(timeout=10.0) if worker else None)
             controller = Controller(session, route, drive=args.drive, dance=args.dance,
                                     look=args.look, announce=announce)
             stack.callback(controller.close)
@@ -115,6 +122,8 @@ def run(args):
             print("真机模式，请先确认原厂手柄可用、机器狗已站稳、场地已清空。")
         else:
             print("只读监测，原厂手柄仍有效。")
+        # 互动主循环跟随参考 C++ 控制器的 50 Hz 目标。
+        period = 0.05 if args.monitor or args.drive else 1.0 / 50
         last_status = ""
         last_print = 0
         while not stop.is_set():
@@ -147,7 +156,7 @@ def run(args):
             if web:
                 display = replace(inputs, scene=camera.display_scene) if camera else inputs
                 web.latest = (display, status, command, args.interface)
-            stop.wait(max(0, 0.05 - (time.monotonic() - now)))
+            stop.wait(max(0, period - (time.monotonic() - now)))
 
 
 def start(*, monitor=False, drive=False, speaker=None):
@@ -167,7 +176,7 @@ def start(*, monitor=False, drive=False, speaker=None):
             group.add_argument("--no-" + name, dest=name, action="store_false",
                                help="关闭默认启用的" + description)
             group.add_argument("--" + name, dest=name, action="store_true", help=argparse.SUPPRESS)
-        parser.add_argument("--audio", type=Path, help="可选本地音效目录")
+        parser.add_argument("--audio", type=Path, help="改用本机音效目录，默认通过 DDS 点播 PC2 录音")
     args = parser.parse_args()
     if args.vision and any(not (args.models / name).is_file()
                            for name in ("gesture_recognizer.task", "yolov8n.onnx")):

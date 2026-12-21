@@ -1,4 +1,4 @@
-"""测试 Go2 相机、手柄、状态和 PC2 音响。运行 python3 scripts/web_test.py eth0。"""
+"""测试 Go2 相机、手柄、状态和 DDS 音响。运行 python3 scripts/web_test.py eth0。"""
 
 import argparse
 import signal
@@ -18,8 +18,8 @@ from tools import speaker
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("interface", help="连接 Go2 和 PC2 的网卡名")
-    parser.add_argument("--domain", type=int, default=0, help="DDS 域，与 PC2 音响服务一致")
+    parser.add_argument("interface", help="连接设备的网卡名，本机音响单测用 lo")
+    parser.add_argument("--domain", type=int, default=0, help="DDS 域，与 DDS 音响服务一致")
     add_web_options(parser)
     parser.add_argument("--models", type=Path, default=ROOT / "models")
     args = parser.parse_args()
