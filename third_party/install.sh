@@ -154,6 +154,14 @@ if ! "$py" -c 'from hellogo2.compat import load_mediapipe; load_mediapipe().task
     pip_install -r third_party/vision.txt
 fi
 "$py" scripts/download_models.py
+# 机身音响使用 Go2 自带的 AudioHub，只需为本地英文合成准备模型。
+if ! "$py" -c 'import sherpa_onnx' 2>/dev/null; then
+    pip_install --only-binary=:all: 'sherpa-onnx==1.12.40'
+fi
+if [[ ! -s models/vits-piper-en_US-lessac-medium/en_US-lessac-medium.onnx ]]; then
+    ensure_packages curl bzip2
+    bash tools/download_voice.sh en
+fi
 "$py" - <<'PY'
 from contextlib import ExitStack
 from pathlib import Path

@@ -1,0 +1,99 @@
+"""音响选择、切换和停止测试，不连接 DDS 或真实声卡。"""
+
+import base64
+import io
+import threading
+import unittest
+import wave
+from unittest.mock import Mock, patch
+
+from source.hellogo2.audio import SpeakerOutput
+from tools import speaker
+
+try:
+    from tools import builtin_speaker
+except ImportError:
+    builtin_speaker = None
+
+
+class OutputTests(unittest.TestCase):
+    def setUp(self):
+        self.output = SpeakerOutput(speaker, "builtin")
+        self.addCleanup(self.output.close)
+        self.output.hub = Mock()
+        self.output.vui = Mock()
+        self.output.vui.GetVolume.return_value = 0, 7
+        self.output.vui.SetVolume.return_value = 0
+
+    def test_volume_separation_and_no_automatic_write(self):
+        self.assertEqual(self.output.config(), dict(output="builtin", maximum=10, level=7))
+        self.output.vui.SetVolume.assert_not_called()
+        with self.assertRaises(ValueError):
+            self.output.volume("11", "builtin")
+        self.output.volume("3", "builtin")
+        self.output.vui.SetVolume.assert_called_once_with(3)
+        with patch.object(speaker, "send") as send, patch.object(speaker, "create_publisher") as pub:
+            self.output.select("external")
+            self.output.volume("200", "external")
+            send.assert_called_once_with(speaker.VOLUME, "200", pub.return_value)
+            self.output.select("builtin")
+            with self.assertRaises(ValueError):
+                self.output.volume("8", "external")
+        self.output.vui.SetVolume.assert_called_once_with(3)
+        with self.assertRaises(ValueError):
+            self.output.select("unknown")
+
+    def test_switch_cancels_active_and_queued_clips(self):
+        started = threading.Event()
+
+        def play(topic, value, cancel):
+            started.set()
+            cancel.wait(1)
+
+        self.output.hub.play.side_effect = play
+        current = self.output.enqueue(speaker.PLAY, "Dance2")
+        self.assertTrue(started.wait(1))
+        queued = self.output.enqueue(speaker.SAY, "This should not be played.")
+        self.output.select("external")
+        self.assertFalse(current.result(2))
+        self.assertFalse(queued.result(2))
+        self.output.hub.play.assert_called_once()
+        with patch.object(speaker, "send") as send, patch.object(speaker, "create_publisher"):
+            self.assertTrue(self.output.enqueue(speaker.PLAY, "Hello").result(1))
+            self.assertEqual(send.call_args.args[:2], (speaker.PLAY, "Hello"))
+        self.output.select("builtin")
+        self.output.hub.play.side_effect = None
+        self.assertTrue(self.output.enqueue(speaker.SAY, "Gesture mode on.").result(1))
+        self.assertEqual(self.output.hub.play.call_args.args[:2], (speaker.SAY, "Gesture mode on."))
+
+    def test_audio_error_does_not_abort_control_or_fallback(self):
+        with patch.object(speaker, "send") as send, patch("builtins.print"):
+            self.output.hub.play.side_effect = RuntimeError("busy")
+            self.assertFalse(self.output.enqueue(speaker.PLAY, "Heart").result(1))
+            self.assertEqual(self.output.status(), "error")
+            send.assert_not_called()
+        with self.assertRaises(ValueError):
+            self.output.enqueue(speaker.PLAY, "../not-a-clip")
+
+    @unittest.skipIf(builtin_speaker is None, "需要 SDK2")
+    def test_in_memory_wave_and_cancelled_upload(self):
+        data = io.BytesIO()
+        with wave.open(data, "wb") as wav:
+            wav.setparams((2, 2, 48000, 0, "NONE", ""))
+            wav.writeframes(bytes(48000 * 4))
+        data.seek(0)
+        encoded, duration = builtin_speaker.encode_wav(data)
+        self.assertEqual(duration, 1.0)
+        with wave.open(io.BytesIO(base64.b64decode(encoded))) as decoded:
+            self.assertEqual(decoded.getnchannels(), 1)
+            self.assertEqual(decoded.getframerate(), 24000)
+        cancelled = threading.Event()
+        sequence = []
+
+        def call(api, **kwargs):
+            sequence.append(api)
+            if api == builtin_speaker.UPLOAD:
+                cancelled.set()
+
+        builtin_speaker.play_once(call, encoded, duration, cancelled)
+        self.assertEqual(sequence, [4001, 4003, 4002])

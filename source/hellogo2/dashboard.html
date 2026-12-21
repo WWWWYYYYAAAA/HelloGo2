@@ -130,6 +130,7 @@ html[data-speaker="off"] .testOnly{display:none}
 html[data-speaker="volume"] #speaker .settings{display:block;max-width:580px}
 html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none}
 #speaker{grid-column:1/-1;scroll-margin:16px}
+#speakerOutput{max-width:58%;color:var(--blue);font-weight:600}
 #speaker p{color:var(--muted);line-height:1.55;font-size:13px;margin:7px 0}
 #speaker .settings{display:grid;gap:25px;grid-template-columns:1.35fr 1fr 1fr;margin-top:19px}
 #speaker label{display:block;font-weight:600;margin-bottom:9px}
@@ -281,7 +282,10 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
 <article id="speaker" class="testOnly">
  <div class="spread">
   <h2><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg><span data-i18n="speaker">Speaker</span></h2>
-  <span class="chip">DDS</span>
+  <select id="speakerOutput" aria-label="Speaker output" disabled>
+   <option value="builtin" data-i18n="builtinSpeaker">Go2 speaker</option>
+   <option value="external" data-i18n="externalSpeaker">External speaker</option>
+  </select>
  </div>
  <p data-i18n="speakerHint"></p>
  <div id="access" hidden><label for="accessCode" data-i18n="accessCode"></label><input id="accessCode" type="password" autocomplete="off" maxlength="32"></div>
@@ -299,7 +303,7 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
   <div>
    <label for="volume"><output id="level" for="volume">20%</output><span data-i18n="volume"></span></label>
    <div class="row"><input id="volume" type="range" min="0" max="200" value="20" disabled><button type="button" id="mute" class="secondary" data-i18n="mute" disabled></button></div>
-   <p data-i18n="volumeHint"></p>
+   <p id="volumeHint" data-i18n="volumeHint"></p>
   </div>
  </div>
  <div id="speakerResult" role="status" aria-live="polite" data-i18n="speakerIdle"></div>
@@ -348,6 +352,7 @@ function setLanguage(language){
  $('expand').title=t('fullscreen');
  $('expand').setAttribute('aria-label',t('fullscreen'));
  $('image').alt=t('imageAlt');
+ $('speakerOutput').setAttribute('aria-label',t('speakerOutput'));
  tickClock();
  for(const label of document.querySelectorAll('.box span')){
   label.textContent=t('person')+' '+label.dataset.score;
@@ -402,6 +407,14 @@ function camera(c){
 }
 function update(d){
  latest=d;
+ if(!guide && d.speaker && speakerTarget && !changingOutput){
+  if(d.speaker.output!==speakerTarget)setupSpeaker();
+  else if(waitingAudio && ['sent','error'].includes(d.speaker.status)){
+   waitingAudio=false;
+   speakerFeedback(d.speaker.status==='sent'?'audioSent':'speakerUnavailable',
+                   d.speaker.status==='sent'?'sent':'error');
+  }
+ }
  const s=d.sport,p=d.pad;
  const status=d.lost?t('lost'):(d.interacting?t('interactionOn')+' · ':'')+msg(d.status);
  const live=guide?d.streaming:!!d.camera&&!d.camera.held;
@@ -451,7 +464,8 @@ function speakerFeedback(key,state=''){
  result.textContent=t(key);
 }
 let volumePending=null,volumeSending=false,lastSend=0,volumeTimer;
-let requestNumber=0;
+let requestNumber=0,speakerTarget='',changingOutput=false,waitingAudio=false;
+const displayVolume=value=>put('level',value==null?'—':speakerTarget==='builtin'?value+' / 10':value+'%');
 function enablePlayback(enabled){
  $('say').disabled=$('play').disabled=!enabled;
 }
@@ -474,16 +488,27 @@ function queueVolume(value,final=false){
  volumeTimer=setTimeout(flushVolume,delay);
 }
 async function setupSpeaker(){
+ changingOutput=true;
  try{
   const response=await fetch('/api/speaker',{cache:'no-store'});
   if(!response.ok)throw Error();
   const config=await response.json();
   $('access').hidden=!config.needsCode;
   $('speech').maxLength=config.limit;
-  for(const name of config.clips)$('clip').add(new Option(name,name));
+  speakerTarget=config.output||'external';
+  $('speakerOutput').value=speakerTarget;
+  $('speakerOutput').disabled=!config.output;
+  const builtin=speakerTarget==='builtin';
+  $('volume').max=config.maximum||200;
+  $('volume').value=config.level??(builtin?0:20);
+  displayVolume(config.output?config.level:20);
+  $('volumeHint').dataset.i18n=builtin?'builtinVolumeHint':'volumeHint';
+  $('volumeHint').textContent=t($('volumeHint').dataset.i18n);
+  if(!$('clip').options.length)for(const name of config.clips)$('clip').add(new Option(name,name));
   enablePlayback(true);
   $('volume').disabled=$('mute').disabled=false;
  }catch{speakerFeedback('speakerUnavailable','error')}
+ finally{changingOutput=false}
 }
 async function sendAudio(action,value){
  const code=$('accessCode').value.trim();
@@ -495,11 +520,18 @@ async function sendAudio(action,value){
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),7000);
  try{
   const result=await fetch('/api/speaker',{method:'POST',signal:abort.signal,
-   headers:{'Content-Type':'application/json','X-Speaker-Code':code},
+   headers:{'Content-Type':'application/json','X-Speaker-Code':code,'X-Speaker-Output':speakerTarget},
    body:JSON.stringify({action,value})});
   if(request!==requestNumber)return;
   if(result.status===204){
-   speakerFeedback(action==='volume'?'volumeSent':'audioSent','sent');
+   if(action==='output'){
+    speakerFeedback('outputChanged','sent');
+   }else if(action==='volume'){
+    speakerFeedback(speakerTarget==='builtin'?'builtinVolumeSent':'volumeSent','sent');
+   }else{
+    waitingAudio=true;
+    speakerFeedback('audioQueued','sent');
+   }
   }else{
    const errors={400:'invalidAudio',403:'invalidCode',429:'speakerBusy',503:'speakerUnavailable'};
    speakerFeedback(errors[result.status]||'speakerUnknown','error');
@@ -508,8 +540,17 @@ async function sendAudio(action,value){
  finally{clearTimeout(timer);if(action!=='volume')enablePlayback(true)}
 }
 if((testing||promptVolume)&&!guide){
+ $('speakerOutput').onchange=async()=>{
+  changingOutput=true;
+  waitingAudio=false;
+  clearTimeout(volumeTimer);
+  volumePending=null;
+  $('speakerOutput').disabled=$('volume').disabled=$('mute').disabled=true;
+  await sendAudio('output',$('speakerOutput').value);
+  await setupSpeaker();
+ };
  $('volume').oninput=()=>{
-  put('level',$('volume').value+'%');
+  displayVolume($('volume').value);
   queueVolume($('volume').value);
  };
  $('volume').onchange=()=>{if(volumePending!==null)queueVolume($('volume').value,true)};
@@ -517,7 +558,7 @@ if((testing||promptVolume)&&!guide){
  $('play').onclick=()=>sendAudio('play',$('clip').value);
  $('mute').onclick=()=>{
   $('volume').value=0;
-  put('level','0%');
+  displayVolume(0);
   queueVolume('0',true);
  };
  setupSpeaker();

@@ -1,29 +1,45 @@
 # 让 Go2 说英语
 
-音响可以接在运行 HelloGo2 的本机，也可以接在 Go2 的 PC2 上。播放端使用同一个 DDS 服务合成语音、播放 WAV 和调音量。音响服务无需 ROS，不发送运动指令。
+## 选择喇叭
 
-## Go2 机身扬声器实验
+`main.py` 和 `web_test.py` 默认使用 Go2 机身喇叭。两者的网页都可以在 **Speaker** 下拉菜单中切换输出，随后的语音、录音和音量设置一起切换。切换只对本次运行生效。上次的音量值不会复制到另一台设备。
 
-[独立试音工具](builtin_speaker.py)参考 [WebRTC 驱动](https://github.com/legion1581/unitree_webrtc_connect) 的 [AudioHub 协议](https://legion1581.github.io/unitree_webrtc_sdk/go2/audio-hub/)，用 Unitree SDK2 在 DDS 域 0 直接访问机身 `audiohub`。无需启动外接音响服务或占用 WebRTC 连接。请在只连接一台 Go2 的网络上使用。
-
-先按[基础安装说明](../third_party/README.md)准备发送端。在仓库根目录运行，替换为本机连接 Go2 的网卡。省略 `--say` 时只读机身音量、播放模式、音频数量和播放器状态。
+| 启动参数 | 输出 | 播放位置和依赖 |
+| --- | --- | --- |
+| `--speaker builtin`（默认） | Go2 机身，0–10 档 | 通过 SDK2 访问机身 AudioHub 和 VUI，无需外置喇叭驱动或额外服务 |
+| `--speaker external` | 外置音响，0–200% | 本机或 PC2 上已运行的 DDS 音响服务 |
 
 ```bash
-source third_party/env.sh
-python3 -m tools.builtin_speaker eth0
+python3 scripts/web_test.py eth0
+python3 scripts/main.py eth0 --speaker external
 ```
 
-试播需要发送端已有 `alsa-utils`、`sherpa-onnx==1.12.40` 和英文语音模型（`bash tools/download_voice.sh en`）。下面的命令会让机身播放一句英文，使用前先确认周围可以外放。
+一次只启动一个脚本。网页切换不会启动、停止或安装外置服务。已安装 PC2 用户服务时，以下命令仅启动本次服务，不更改开机设置。
 
 ```bash
+ssh unitree@192.168.123.102 'systemctl --user start hellogo2-speaker.service'
+```
+
+## Go2 机身喇叭
+
+机身模式使用 Unitree SDK2 的 DDS 通道和 [AudioHub 临时播放协议](https://legion1581.github.io/unitree_webrtc_sdk/go2/audio-hub/)，不依赖 WebRTC 或 PC2 声卡。模式提示和网页朗读在运行脚本的电脑上合成。完整安装脚本会安装 sherpa-onnx 和英文模型。中文朗读另运行 `bash tools/download_voice.sh zh`。动作点播读取该电脑 `Audio/` 下的[四个 WAV 文件](#复用旧项目的录音)，无需语音模型。文件不随 Git 分发。播放器被占用或音频缺失时，程序提示失败，不自动改用另一台设备。
+
+机身音量是设备的全局设置。打开网页时读取原值，拖动时才修改。机身播放使用临时扩音模式，不写入机身音频库。切换输出或退出时会取消待播任务，并尝试退出正在使用的临时扩音模式。仅在连接一台 Go2 的可信网络中使用。
+
+独立检查默认只读。第二条命令会播放一条低电平短句，试音前先确认周围允许外放。
+
+```bash
+python3 -m tools.builtin_speaker eth0
 python3 -m tools.builtin_speaker eth0 --say "Hello, I am Go Two."
 ```
 
-发送端把 10 秒以内的短句合成为 WAV，振幅降至八分之一，然后进入临时扩音模式，分块发送并退出。程序不修改机身音量，不向音频列表添加文件。控制台提示发送成功仅表示设备返回成功，实际声音需现场确认。这个实验入口与下方的 MCP01 服务独立，现有手势和网页不会自动切换到机身扬声器。
+## 外置喇叭
+
+以下命令仅用于外置喇叭。外置音响可接在运行 HelloGo2 的本机或 PC2 上，播放端通过独立 DDS 服务合成语音、播放 WAV 和调音量。该服务无需 ROS，不发送运动指令。
 
 ## 音响和控制程序在同一台电脑
 
-已安装并启动音响服务时，直接运行原来的 `python3 scripts/main.py eth0` 即可。把 `eth0` 换成连接 Go2 的网卡名。若手动启动服务，在本机另一个终端执行下列命令。MCP01 使用默认输出，桌面音响可加 `--sink @DEFAULT_SINK@`。
+已安装并启动音响服务时，直接运行 `python3 scripts/main.py eth0 --speaker external` 即可。把 `eth0` 换成连接 Go2 的网卡名。若手动启动服务，在本机另一个终端执行下列命令。MCP01 使用默认输出，桌面音响可加 `--sink @DEFAULT_SINK@`。
 
 ```bash
 python3 -m tools.speaker serve eth0
@@ -39,7 +55,7 @@ python3 -m tools.speaker play lo Hello --domain 88
 python3 -m tools.speaker volume lo 20 --domain 88
 ```
 
-`main.py` 默认通过 `rt/hellogo2/speaker/play` 发送动作名称，音响服务按名称播放录音。模式提示使用 `rt/hellogo2/speaker/say`，网页滑块使用 `rt/hellogo2/speaker/volume`。显式传入 `--audio Audio/` 时，动作音效改从本机声卡输出，模式提示仍通过 DDS 发送。
+外置模式下，`main.py` 通过 `rt/hellogo2/speaker/play` 发送动作名称，音响服务按名称播放录音。模式提示使用 `rt/hellogo2/speaker/say`，网页滑块使用 `rt/hellogo2/speaker/volume`。显式传入 `--audio Audio/` 时，动作音效改从本机声卡输出，模式提示仍通过 DDS 发送。
 
 ## PC2 精简部署（推荐）
 
@@ -80,7 +96,7 @@ python3 -m tools.speaker play eth0 Hello
 python3 -m tools.speaker volume eth0 0
 ```
 
-在 `python3 scripts/web_test.py eth0` 或 `python3 scripts/main.py eth0` 的 Dashboard 里，拖动音量滑块即可发送指令。进入和退出手势互动时，main.py 会在后台通过 DDS 发送英文提示，驾驶和测试脚本不会触发切换。
+在 `web_test.py` 或 `main.py` 的 Dashboard 里先选择外置喇叭，拖动音量滑块即可发送指令。进入和退出手势互动时，main.py 会在后台通过 DDS 发送英文提示，驾驶和测试脚本不会触发切换。
 
 MCP01 的硬件音量最高为 100%。101–200% 会把硬件保持在上限，并在播放时对本服务的 16 位 PCM 音频施加 1.01–2 倍软件增益。峰值经过软限幅。实际响度取决于原录音，200% 不代表听起来响两倍。建议先用低音量测试。
 
@@ -112,7 +128,7 @@ finally:
 
 ## 复用旧项目的录音
 
-在 PC2 上把下列文件放到 `HelloGo2/Audio/`。旧项目与此仓库并排放置时可执行以下命令。
+在播放端（机身模式为运行主程序的电脑，外置模式为运行音响服务的电脑）把下列文件放到 `HelloGo2/Audio/`。旧项目与此仓库并排放置时可执行以下命令。
 
 ```bash
 mkdir -p Audio

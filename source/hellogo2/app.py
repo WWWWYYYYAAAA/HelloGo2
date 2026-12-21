@@ -10,6 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Event
 
+from .audio import SpeakerOutput, add_speaker_option
 from .dashboard import add_web_options, serve
 from .control import Controller, Inputs, L1, Pad, ZERO, load_route
 from .robot import Sensors, SportSession, connect_sport
@@ -62,21 +63,11 @@ def audio_player(directory, stack):
 
 def voice_prompts(speaker, stack, *, clips=False):
     """语音在独立线程中发送，音响不在线也不阻塞运动循环。"""
-    from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
-
-    topic = speaker.PLAY if clips else speaker.SAY
-    publisher = speaker.create_publisher(topic)
-    stack.callback(publisher.Close)
-    worker = stack.enter_context(ThreadPoolExecutor(max_workers=1))
-
-    def send(text):
-        try:
-            if not publisher.Write(String_(speaker.check(topic, text)), 0.4):
-                print(f"{topic} 未送达，请检查 PC2 音响服务。", flush=True)
-        except Exception as error:
-            print(f"发送语音提示失败，{error}", flush=True)
-
-    return lambda text: worker.submit(send, text)
+    if not isinstance(speaker, SpeakerOutput):
+        speaker = SpeakerOutput(speaker, "external")
+        stack.callback(speaker.close)
+    topic = speaker.service.PLAY if clips else speaker.service.SAY
+    return lambda text: speaker.enqueue(topic, text)
 
 
 def run(args):
@@ -94,21 +85,26 @@ def run(args):
     with ExitStack() as stack:
         sensors = Sensors()
         sensors.subscribe(stack)
+        output = None
+        if args.speaker:
+            output = SpeakerOutput(args.speaker, args.speaker_output)
+            stack.callback(output.close)
+            print("音响输出", args.speaker_output, flush=True)
         web = None
         if args.web:
             program = "monitor" if args.monitor else "drive" if args.drive else "main"
             web = stack.enter_context(serve(args.host, args.port, args.interface,
                                             sensors.snapshot(None), program, args.dance,
-                                            speaker=args.speaker))
+                                            speaker=output))
         # 驾驶和基本监测的网页可以只预览视频，无需额外安装手势模型。
         camera = None
         if args.vision or args.web:
             camera = stack.enter_context(Camera(args.models, args.web, preview=not args.vision))
         if not args.monitor:
             play = audio_player(args.audio, stack) if args.audio else None
-            announce = voice_prompts(args.speaker, stack) if args.speaker else None
-            if args.speaker and play is None:
-                play = voice_prompts(args.speaker, stack, clips=True)
+            announce = voice_prompts(output, stack) if output else None
+            if output and play is None:
+                play = voice_prompts(output, stack, clips=True)
             # 与参考工程一致，长动作和交还手柄允许等待 10 秒。独立客户端
             # 避免招手等动作阻塞姿态刷新、网页和 L1 退出检测。
             worker = None if args.drive else stack.enter_context(ThreadPoolExecutor(max_workers=1))
@@ -169,6 +165,7 @@ def start(*, monitor=False, drive=False, speaker=None):
     if monitor:
         parser.add_argument("--vision", action="store_true", help="要求完整视觉模型，关闭网页时仍检查视觉")
     elif not drive:
+        add_speaker_option(parser)
         parser.add_argument("--trajectory", type=Path, help="循环轨迹 CSV，默认原地")
         parser.set_defaults(dance=True, look=True)
         for name, description in (("look", "行人靠近时抬头"), ("dance", "手势触发舞蹈")):
@@ -176,7 +173,7 @@ def start(*, monitor=False, drive=False, speaker=None):
             group.add_argument("--no-" + name, dest=name, action="store_false",
                                help="关闭默认启用的" + description)
             group.add_argument("--" + name, dest=name, action="store_true", help=argparse.SUPPRESS)
-        parser.add_argument("--audio", type=Path, help="改用本机音效目录，默认通过 DDS 点播 PC2 录音")
+        parser.add_argument("--audio", type=Path, help="仅动作录音改为从本机声卡播放")
     args = parser.parse_args()
     if args.vision and any(not (args.models / name).is_file()
                            for name in ("gesture_recognizer.task", "yolov8n.onnx")):

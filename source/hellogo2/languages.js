@@ -2,7 +2,14 @@
 const locales = ['zh-CN', 'zh-TW', 'en'];
 const labels = {
  interactionOn: ['手势互动中 · 再长按 L1 一秒退出','手勢互動中 · 再長按 L1 一秒退出','Gesture mode on · Hold L1 for 1s to exit'],
- voiceTitle: ['语音提示音量','語音提示音量','Voice prompt volume'],
+ voiceTitle: ['音响','音響','Speaker'],
+ speakerOutput: ['声音输出','聲音輸出','Speaker output'],
+ builtinSpeaker: ['机身喇叭','機身喇叭','Go2 speaker'],
+ externalSpeaker: ['外置喇叭','外接喇叭','External speaker'],
+ builtinVolumeHint: ['机身音量为 0–10 档，拖动立即生效。','機身音量為 0–10 級，拖曳立即生效。','Go2 volume ranges from 0 to 10. Drag to adjust immediately.'],
+ builtinVolumeSent: ['机身音量已设置。','機身音量已設定。','Go2 volume updated.'],
+ audioQueued: ['音频已排队。','音訊已排入佇列。','Audio queued.'],
+ outputChanged: ['已切换音响，音量保持不变。','已切換喇叭，音量保持不變。','Speaker changed. Volume unchanged.'],
  voiceHint: ['进入和退出互动时，音响会播放英文提示。调节音量也会影响该音响的其他声音。','進入和退出互動時，音響會播放英文提示。調整音量也會影響此喇叭的其他聲音。','The speaker announces when gesture mode starts or ends. Volume changes also affect other audio on this speaker.'],
  volumeFooter: ['手柄切换模式 · 网页调音量','手把切換模式 · 網頁調音量','Controller for mode changes · Web volume control'],
  lastFrame: ['上一帧 · 正在重试','上一幀 · 正在重試','Last frame · Retrying…'],
@@ -21,7 +28,7 @@ const labels = {
   'You do not need to hold L1 in web_test.py. This page only sends speaker requests over DDS. The controller still operates Go2 directly. The movement instructions below apply only to separate control programs.'
  ],
  speaker: ['音响','音響','Speaker'],
- speakerHint: ['声音从 DDS 音响播放。首次试音建议从低音量开始。','聲音從 DDS 音響播放。首次試音建議從低音量開始。','Audio plays on the DDS speaker. Start at a low volume.'],
+ speakerHint: ['外置喇叭需要运行 DDS 音响服务。试音前请先调低音量。','外接喇叭需啟動 DDS 音響服務。試音前請先調低音量。','External speakers require the DDS speaker service. Start at a low volume.'],
  accessCode: ['输入启动网页的终端显示的测试码','輸入啟動網頁的終端機顯示的測試碼','Enter the speaker code shown in the server terminal'],
  speech: ['朗读文字','朗讀文字','Text to speech'],
  speak: ['朗读','朗讀','Speak'],

@@ -1,4 +1,4 @@
-"""网页监测，可选的 PC2 音响测试。网页没有运动接口。"""
+"""网页监测，可选机身或外置音响。网页没有运动接口。"""
 
 import argparse
 import base64
@@ -12,6 +12,8 @@ from ipaddress import ip_address
 from pathlib import Path
 from threading import Lock, Thread
 from urllib.parse import parse_qs, urlsplit
+
+from .audio import SpeakerOutput
 
 BUTTONS = ("R1", "L1", "START", "SELECT", "R2", "L2", "F1", "F3",
            "A", "B", "X", "Y", "↑", "→", "↓", "←")
@@ -100,6 +102,13 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
             self.connection.settimeout(5)
             payload = json.loads(self.rfile.read(size).decode("utf-8"))
+            output = self.server.output
+            if (output and isinstance(payload, dict) and set(payload) == {"action", "value"}
+                    and payload["action"] == "output"):
+                output.select(payload["value"])
+                self.send_response(204)
+                self.end_headers()
+                return
             topic, value = speaker_request(speaker, payload)
         except (ValueError, RecursionError, OSError):
             self.send_error(400)
@@ -113,13 +122,23 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(429)
             return
         try:
-            if volume:
+            if output:
+                target = self.headers.get("X-Speaker-Output", output.output)
+                if volume:
+                    output.volume(value, target)
+                elif output.enqueue(topic, value, target) is None:
+                    self.send_error(429)
+                    return
+            elif volume:
                 # 拖动时复用同一发布器，避免每个音量值都重新等待 DDS 发现。
                 if self.server.volume_publisher is None:
                     self.server.volume_publisher = speaker.create_publisher(topic)
                 speaker.send(topic, value, self.server.volume_publisher)
             else:
                 speaker.send(topic, value)
+        except ValueError:
+            self.send_error(400)
+            return
         except Exception as error:
             print(f"音响 DDS 发送失败，{error}", flush=True)
             self.send_error(503)
@@ -138,10 +157,11 @@ class Handler(BaseHTTPRequestHandler):
             content = self.server.languages
             mime = "text/javascript"
         elif url.path == "/api/speaker" and self.server.speaker:
+            config = self.server.output.config() if self.server.output else {}
             content = json.dumps(dict(clips=list(self.server.speaker.CLIPS),
                                       limit=self.server.speaker.MAX_CHARS,
                                       interface=self.server.latest[3],
-                                      needsCode=bool(self.server.speaker_code))).encode()
+                                      needsCode=bool(self.server.speaker_code), **config)).encode()
             mime = "application/json"
         elif url.path == "/api/guide":
             inputs, status, _, interface = self.server.latest
@@ -158,6 +178,8 @@ class Handler(BaseHTTPRequestHandler):
             after = parse_qs(url.query).get("after", [""])[0]
             data = telemetry(*self.server.latest, after=after, expected=self.server.expected)
             data["interacting"] = self.server.interacting
+            if self.server.output:
+                data["speaker"] = dict(output=self.server.output.output, status=self.server.output.status())
             content = json.dumps(data, allow_nan=False).encode()
             mime = "application/json"
         else:
@@ -184,7 +206,8 @@ def serve(host, port, interface, initial, program="monitor", dance=False, *, spe
             server.page = server.page.replace(b'data-view="dashboard"', b'data-view="vision"')
         if speaker is not None and program not in ("test", "main"):
             raise ValueError("仅测试和手势互动模式可使用音响")
-        server.speaker = speaker
+        server.output = speaker if isinstance(speaker, SpeakerOutput) else None
+        server.speaker = server.output.service if server.output else speaker
         server.speaker_lock = Lock()
         server.volume_lock = Lock()
         server.volume_publisher = None

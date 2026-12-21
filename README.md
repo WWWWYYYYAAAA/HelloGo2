@@ -26,8 +26,8 @@ bash third_party/install.sh
 | 实时看前置相机，按 Q 退出 | `python3 scripts/camera.py eth0` |
 | 网页单独测试前置相机和 YOLO 行人检测 | `python3 scripts/vision_web.py eth0` |
 | 在终端查看手柄按下、松开和组合键 | `python3 scripts/controller.py eth0` |
-| 通过[音响服务](tools/README.md)说英文 | `python3 -m tools.speaker say eth0 "Hello, everyone!"` |
-| 用 DDS 调节音量，0 为静音 | `python3 -m tools.speaker volume eth0 20` |
+| 查询机身喇叭（不播放） | `python3 -m tools.builtin_speaker eth0` |
+| 测试外置喇叭（需[音响服务](tools/README.md)） | `python3 scripts/web_test.py eth0 --speaker external` |
 | 检查手柄、前方距离和运动服务 | `python3 scripts/monitor.py eth0` |
 | 打开[只读看板](http://127.0.0.1:8080)，查看 YOLO、手柄和 Go2 状态 | `python3 scripts/web.py eth0` |
 | 用手柄低速驾驶 | `python3 scripts/drive.py eth0` |
@@ -37,8 +37,8 @@ bash third_party/install.sh
 
 只测相机与 YOLO 时可用 `bash third_party/install.sh --yolo` 安装。只需要 DDS 时用 `bash third_party/install.sh --dds-only`，支持 x86_64 和 ARM64。
 
-**综合设备测试**不会接管手柄或发送运动指令。在 Dashboard 下方的 [Speaker](http://127.0.0.1:8080/#speaker) 区域，可通过已安装的 [DDS 音响服务](tools/README.md) 朗读文字、点播录音、调音量和静音。音量滑块范围为 0–200%，拖动即生效。
+**默认使用 Go2 机身喇叭**，无需安装外置音响驱动。主程序和综合设备测试都能在 [Speaker](http://127.0.0.1:8080/#speaker) 切换输出，或启动时加 `--speaker external` 使用[外置音响服务](tools/README.md)。机身音量为 0–10 档，外置为 0–200%。设备测试还可朗读和点播录音，不接管手柄。
 
 **main.py 默认允许抬头和舞蹈**。有人靠近时抬头，画面中连续 2 秒无人后自动回正，保持互动模式。可分别加 `--no-look` 和 `--no-dance` 关闭。`--headless` 只关闭网页，不禁用动作。
 
-**最后两项可驱动真机。** 由老师在空旷场地操作，先阅读[实机指南](docs/guide.md)。手柄回中并松开所有键。互动模式下单独长按 L1 一秒进入，松手后保持，再单独长按 L1 一秒请求停车并退出。短按不会退出。**空闲时推杆立即切换到原厂手动**，回中且站稳半秒后自动恢复互动。动作期间推杆不会切换。本机或 PC2 的音响服务会播报模式变化，并自动播放对应动作录音。网页可直接调音量。驾驶模式仍需全程按住 L1，回中后松手停车。网页不提供运动控制。
+**最后两项可驱动真机。** 由老师在空旷场地操作，先阅读[实机指南](docs/guide.md)。手柄回中并松开所有键。互动模式下单独长按 L1 一秒进入，松手后保持，再单独长按 L1 一秒请求停车并退出。短按不会退出。**空闲时推杆立即切换到原厂手动**，回中且站稳半秒后自动恢复互动。动作期间推杆不会切换。模式提示与动作录音使用所选喇叭。驾驶模式仍需全程按住 L1，回中后松手停车。网页不提供运动控制。

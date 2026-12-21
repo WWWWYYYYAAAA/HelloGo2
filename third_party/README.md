@@ -13,7 +13,7 @@ python3 scripts/web.py eth0
 
 | 运行命令 | 安装范围 |
 | --- | --- |
-| `bash third_party/install.sh` | DDS、SDK、相机、手柄、视觉和网页，同时下载模型并自检 |
+| `bash third_party/install.sh` | DDS、SDK、相机、手柄、视觉、网页、机身英文语音合成，同时下载模型并自检 |
 | `bash third_party/install.sh --yolo` | DDS、SDK、OpenCV 和 YOLOv8n，供独立网页测试相机，无需手势模型 |
 | `bash third_party/install.sh --basic` | DDS、SDK、相机、手柄和驾驶 |
 | `bash third_party/install.sh --dds-only` | 仅安装并检查 DDS |

@@ -10,6 +10,7 @@ from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "source"), str(ROOT)]
+from hellogo2.audio import SpeakerOutput, add_speaker_option
 from hellogo2.dashboard import add_web_options, serve
 from hellogo2.robot import Sensors as DisplaySensors
 from hellogo2.vision import Camera
@@ -21,6 +22,7 @@ def main():
     parser.add_argument("interface", help="连接设备的网卡名，本机音响单测用 lo")
     parser.add_argument("--domain", type=int, default=0, help="DDS 域，与 DDS 音响服务一致")
     add_web_options(parser)
+    add_speaker_option(parser)
     parser.add_argument("--models", type=Path, default=ROOT / "models")
     args = parser.parse_args()
 
@@ -40,8 +42,10 @@ def main():
         sensors.subscribe(stack)
         web = None
         if args.web:
+            output = SpeakerOutput(speaker, args.speaker_output)
+            stack.callback(output.close)
             web = stack.enter_context(serve(args.host, args.port, args.interface,
-                                            sensors.snapshot(None), "test", speaker=speaker))
+                                            sensors.snapshot(None), "test", speaker=output))
         camera = stack.enter_context(Camera(args.models, web=args.web, preview=True))
         last_print = 0
         print("测试模式不发送运动指令。手柄原厂功能仍然有效。", flush=True)

@@ -74,39 +74,12 @@ def load_voice(chinese):
     return sherpa.OfflineTts(config)
 
 
-class Speaker:
-    def __init__(self, device=DEVICE, sink=None, audio_dir=ROOT / "Audio", basic=False):
-        self.player = ["paplay", "--device=" + sink] if sink else ["aplay", "-q", "-D", device]
-        self.sink = sink
-        self.device = device
-        self.audio_dir = audio_dir
-        self.basic = basic
-        self.gain = 1.0
-        for program in [self.player[0]] + (["espeak-ng"] if basic else []):
-            if not shutil.which(program):
-                raise RuntimeError(f"找不到 {program}，请按 tools/README.md 安装播放依赖")
-        # 常驻英文模型，只在收到中文时加载第二个模型。
-        self.voices = {} if basic else {"en": load_voice(False)}
+class Synthesizer:
+    """仅生成 WAV，机身播放时无需本机声卡或播放器。"""
 
-    def volume(self, value):
-        level = int(check(VOLUME, value))
-        # 硬件最多 100%，超过部分只作用于本服务的音频。
-        percent = f"{min(level, 100)}%"
-        target_gain = max(1.0, level / 100)
-        if self.sink:
-            commands = [["pactl", "set-sink-volume", self.sink, percent]]
-        elif self.device == DEVICE:
-            # MCP01 有独立的主音量和左右声道音量，只改一组可能仍然很轻。
-            mixer = ["amixer", "-q", "-c", "MCP01", "sset"]
-            commands = [mixer + ["PCM,1", percent],
-                        mixer + ["PCM,0", percent, "unmute" if level else "mute"]]
-        else:
-            raise ValueError("自定义 ALSA 设备未指定混音器，不更改音量")
-        self.gain = min(self.gain, target_gain)
-        for command in commands:
-            subprocess.run(command, check=True, timeout=3)
-        self.gain = target_gain
-        print(f"目标音量 {level}%，混音器 {percent}，软件增益 {self.gain:.2f}×", flush=True)
+    def __init__(self, basic=False):
+        self.basic = basic
+        self.voices = {} if basic else {"en": load_voice(False)}
 
     def synthesize(self, text, wav):
         lang = "zh" if re.search(r"[\u3400-\u9fff]", text) else "en"
@@ -128,9 +101,42 @@ class Speaker:
             raise ValueError("没有合成有效语音")
         # 提高偏轻的语音电平，保留峰值余量，不改系统音量。
         samples *= min(8.0, 0.93 / np.max(np.abs(samples)))
-        with wave.open(str(wav), "wb") as stream:
+        with wave.open(str(wav) if isinstance(wav, Path) else wav, "wb") as stream:
             stream.setparams((1, 2, audio.sample_rate, 0, "NONE", ""))
             stream.writeframes((samples * 32767).astype("<i2").tobytes())
+
+
+class Speaker(Synthesizer):
+    def __init__(self, device=DEVICE, sink=None, audio_dir=ROOT / "Audio", basic=False):
+        self.player = ["paplay", "--device=" + sink] if sink else ["aplay", "-q", "-D", device]
+        self.sink = sink
+        self.device = device
+        self.audio_dir = audio_dir
+        self.gain = 1.0
+        for program in [self.player[0]] + (["espeak-ng"] if basic else []):
+            if not shutil.which(program):
+                raise RuntimeError(f"找不到 {program}，请按 tools/README.md 安装播放依赖")
+        super().__init__(basic)
+
+    def volume(self, value):
+        level = int(check(VOLUME, value))
+        # 硬件最多 100%，超过部分只作用于本服务的音频。
+        percent = f"{min(level, 100)}%"
+        target_gain = max(1.0, level / 100)
+        if self.sink:
+            commands = [["pactl", "set-sink-volume", self.sink, percent]]
+        elif self.device == DEVICE:
+            # MCP01 有独立的主音量和左右声道音量，只改一组可能仍然很轻。
+            mixer = ["amixer", "-q", "-c", "MCP01", "sset"]
+            commands = [mixer + ["PCM,1", percent],
+                        mixer + ["PCM,0", percent, "unmute" if level else "mute"]]
+        else:
+            raise ValueError("自定义 ALSA 设备未指定混音器，不更改音量")
+        self.gain = min(self.gain, target_gain)
+        for command in commands:
+            subprocess.run(command, check=True, timeout=3)
+        self.gain = target_gain
+        print(f"目标音量 {level}%，混音器 {percent}，软件增益 {self.gain:.2f}×", flush=True)
 
     def _stream(self, wav):
         # 分块取最新增益，使播放中的录音也能跟随滑块。原文件不变。

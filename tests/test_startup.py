@@ -30,6 +30,10 @@ class StartupTests(unittest.TestCase):
         self.assertFalse(args.web)
         self.assertTrue(args.vision and args.look and args.dance)
 
+    def test_speaker_output(self):
+        self.assertEqual(self.options().speaker_output, "builtin")
+        self.assertEqual(self.options("--speaker", "external", "--headless").speaker_output, "external")
+
     def test_independent_settings(self):
         for flags, expected in [(("--no-look",), (False, True)),
                                 (("--no-dance",), (True, False)),
@@ -63,4 +67,6 @@ class StartupTests(unittest.TestCase):
                         stop.return_value.is_set.return_value = True
                         script.main()
                         self.assertEqual(serve.called, not flags)
+                        if script is web_test and serve.called:
+                            self.assertEqual(serve.call_args.kwargs["speaker"].output, "builtin")
                         self.assertEqual(camera.call_args.kwargs["web"], not flags)
