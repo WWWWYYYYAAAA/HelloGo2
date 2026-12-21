@@ -196,6 +196,7 @@ const labels = {
   '目前為唯讀監測。你可以查看辨識結果，Go2 不會根據手勢做動作。',
   'Monitoring only. You can see detections, but Go2 will not respond to gestures.'
  ],
+ program_capture: ['长按 L1 进入或退出采集。Go2 会抬头，手势只保存图片。','長按 L1 進入或退出採集。Go2 會抬頭，手勢只儲存圖片。','Hold L1 to start or stop capture. Go2 looks up. Gestures save photos only.'],
  program_main: ['由老师用手柄切换互动模式。网页可调节音量。','由老師用手把切換互動模式。網頁可調整音量。','Your teacher switches gesture mode with L1. Use the dashboard to adjust speaker volume.'],
  program_drive: ['当前为低速驾驶。由手柄控制移动，手势不会触发动作。','目前為低速駕駛。由手把控制移動，手勢不會觸發動作。','Low-speed driving. Use the controller to move. Gestures will not trigger actions.'],
  program_vision: ['当前仅测试相机和 YOLO 行人检测，不读取手柄或控制机器人。','目前僅測試相機與 YOLO 行人偵測，不讀取手把或控制機器人。','Camera and YOLO test. This program only detects people. It neither reads the controller nor commands Go2.'],

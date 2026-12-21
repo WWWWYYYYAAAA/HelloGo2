@@ -71,6 +71,7 @@ def voice_prompts(speaker, stack, *, clips=False):
 
 
 def run(args):
+    capture = args.capture
     from unitree_sdk2py.core.channel import ChannelFactoryInitialize
 
     route = load_route(args.trajectory) if args.trajectory else [(ZERO, 10)]
@@ -93,13 +94,15 @@ def run(args):
         web = None
         if args.web:
             program = "monitor" if args.monitor else "drive" if args.drive else "main"
+            if capture:
+                program = "capture"
             web = stack.enter_context(serve(args.host, args.port, args.interface,
                                             sensors.snapshot(None), program, args.dance,
                                             speaker=output, allow_forward=args.allow_forward))
         # 驾驶和基本监测的网页可以只预览视频，无需额外安装手势模型。
         camera = None
         if args.vision or args.web:
-            camera = stack.enter_context(Camera(args.models, args.web, preview=not args.vision))
+            camera = stack.enter_context(Camera(args.models, args.web or bool(capture), preview=not args.vision))
         if not args.monitor:
             play = audio_player(args.audio, stack) if args.audio else None
             announce = voice_prompts(output, stack) if output else None
@@ -139,7 +142,10 @@ def run(args):
                     last_print = now
                 command = "只读监测"
             else:
-                controller.tick(now, inputs)
+                if capture:
+                    capture.tick(controller, now, inputs)
+                else:
+                    controller.tick(now, inputs)
                 status, command = controller.status, session.command
                 if web:
                     web.interacting = controller.interacting
@@ -155,15 +161,17 @@ def run(args):
             stop.wait(max(0, period - (time.monotonic() - now)))
 
 
-def start(*, monitor=False, drive=False, speaker=None):
+def start(*, monitor=False, drive=False, speaker=None, capture=None):
     parser = argparse.ArgumentParser(description="Go2 只读检查" if monitor else "Go2 高层控制")
     parser.add_argument("interface", help="连接 Go2 的网卡名")
-    parser.set_defaults(monitor=monitor, drive=drive, speaker=speaker, vision=not drive and not monitor,
+    parser.set_defaults(capture=capture, monitor=monitor, drive=drive, speaker=speaker, vision=not drive and not monitor,
                         trajectory=None, audio=None, look=False, dance=False, allow_forward=False)
     add_web_options(parser)
     parser.add_argument("--models", type=Path, default=Path(__file__).resolve().parents[2] / "models")
     if monitor:
         parser.add_argument("--vision", action="store_true", help="要求完整视觉模型，关闭网页时仍检查视觉")
+    elif capture:
+        parser.set_defaults(look=True)
     elif not drive:
         add_speaker_option(parser)
         parser.add_argument("--trajectory", type=Path, help="循环轨迹 CSV，默认原地")
