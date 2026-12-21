@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
-from tools.speaker import CLIPS, MAX_CHARS, PLAY, SAY, VOLUME, Speaker, check
+from tools.speaker import CLIPS, MAX_CHARS, PLAY, SAY, VOLUME, Speaker, UsbMixer, check
 
 
 class SpeakerTests(unittest.TestCase):
@@ -62,3 +62,48 @@ class SpeakerTests(unittest.TestCase):
             path.touch()
             self.speaker.play(PLAY, "Hello")
             self.assertEqual(run.call_args.args[0][-1], str(path))
+
+
+@patch("tools.speaker.usb_address")
+class HotPlugTests(unittest.TestCase):
+    def setUp(self):
+        self.speaker = Mock()
+        self.usb = UsbMixer(self.speaker, "75", "60")
+        output = redirect_stdout(io.StringIO())
+        output.__enter__()
+        self.addCleanup(output.__exit__, None, None, None)
+
+    def test_offline_volume_then_reinsert(self, address):
+        address.return_value = None
+        self.assertFalse(self.usb.refresh("20"))
+        self.speaker.volume.assert_not_called()
+        address.return_value = "001/005"
+        self.assertTrue(self.usb.refresh())
+        self.usb.announce()
+        self.usb.announce()
+        self.speaker.play.assert_called_once_with(SAY, "Speaker connected. I'm ready.", "001/005")
+        self.assertEqual(self.speaker.volume.call_args_list, [call("20"), call("60"), call("20")])
+        address.return_value = "001/006"
+        self.usb.refresh()
+        self.usb.announce()
+        self.assertEqual(self.speaker.play.call_count, 2)
+
+    def test_muted_reconnect_stays_muted(self, address):
+        address.return_value = "001/005"
+        self.usb.refresh("0")
+        self.usb.announce()
+        self.speaker.volume.assert_called_once_with("0")
+        self.speaker.play.assert_not_called()
+
+    def test_dds_adjustment_during_prompt_wins(self, address):
+        address.return_value = "001/005"
+        self.usb.refresh()
+        self.speaker.play.side_effect = lambda *args: self.usb.refresh("35")
+        self.usb.announce()
+        self.speaker.volume.assert_called_with("35")
+
+    def test_mixer_not_ready(self, address):
+        address.return_value = "001/005"
+        self.speaker.volume.side_effect = [OSError(), None]
+        self.assertFalse(self.usb.refresh())
+        self.assertTrue(self.usb.refresh())

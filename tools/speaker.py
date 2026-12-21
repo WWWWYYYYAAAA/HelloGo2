@@ -7,10 +7,12 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import wave
 from contextlib import ExitStack
 from pathlib import Path
-from queue import Full, Queue
+from queue import Empty, Full, Queue
+from threading import Lock
 
 SAY = "rt/hellogo2/speaker/say"
 PLAY = "rt/hellogo2/speaker/play"
@@ -107,7 +109,7 @@ class Speaker:
             stream.setparams((1, 2, audio.sample_rate, 0, "NONE", ""))
             stream.writeframes((samples * 32767).astype("<i2").tobytes())
 
-    def play(self, topic, data):
+    def play(self, topic, data, address=None):
         if topic == PLAY:
             # 话题只能选择本地录音名，不能指定文件路径。
             wav = self.audio_dir / CLIPS[data]
@@ -118,19 +120,104 @@ class Speaker:
         with tempfile.TemporaryDirectory() as directory:
             wav = Path(directory) / "speech.wav"
             self.synthesize(data, wav)
+            if address and address != usb_address():
+                raise RuntimeError("合成期间音响已拔出")
             subprocess.run(self.player + [str(wav)], check=True, timeout=90)
 
 
-def serve(speaker):
+def usb_address():
+    # USB 地址会在重新枚举时改变，即使 ALSA 卡号没有变化。
+    try:
+        return Path("/proc/asound/MCP01/usbbus").read_text().strip() or None
+    except OSError:
+        return None
+
+
+class UsbMixer:
+    def __init__(self, speaker, level, prompt=None):
+        self.speaker = speaker
+        self.level = check(VOLUME, level) if level is not None else None
+        self.address = None
+        self.prompt = prompt
+        self.announced = False
+        self.retry = 0
+        self.ready = False
+        self.lock = Lock()
+
+    def refresh(self, level=None):
+        with self.lock:
+            if level is not None:
+                self.level = check(VOLUME, level)
+                self.ready = False
+            address = usb_address()
+            if address != self.address:
+                self.address = address
+                self.ready = False
+                self.announced = False
+                self.retry = 0
+                print(f"MCP01 已接入 {address}" if address else "MCP01 已断开", flush=True)
+            if not address:
+                if level is not None:
+                    print(f"MCP01 离线，已记住音量 {self.level}%", flush=True)
+                return False
+            if not self.ready:
+                # 刚插入时 USB 已枚举，混音器可能仍在初始化。下次轮询会重试。
+                if self.level is not None:
+                    try:
+                        self.speaker.volume(self.level)
+                    except (OSError, subprocess.SubprocessError):
+                        return False
+                self.ready = True
+            return True
+
+    def announce(self):
+        # 仅由播放线程执行。播报期间 DDS 调音量仍能立即生效。
+        with self.lock:
+            if not self.prompt or not self.ready or self.announced or time.monotonic() < self.retry:
+                return
+            if self.level is None or int(self.level) == 0:
+                self.announced = True
+                return
+            address = self.address
+        try:
+            with self.lock:
+                if self.address != address or int(self.level) == 0:
+                    return
+                self.speaker.volume(self.prompt)
+            self.speaker.play(SAY, "Speaker connected. I'm ready.", address)
+            with self.lock:
+                if address == self.address:
+                    self.announced = True
+                    print("MCP01 就绪提示播放完成", flush=True)
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"就绪提示失败，将重试。{error}", file=sys.stderr)
+            self.retry = time.monotonic() + 5
+        finally:
+            with self.lock:
+                self.ready = False
+            self.refresh()
+
+
+def serve(speaker, level=None, prompt=None):
     from unitree_sdk2py.core.channel import ChannelSubscriber
     from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
 
     # 两个话题共用一个播放队列。DDS 回调不等待合成和播放。
     pending = Queue(maxsize=4)
+    usb = UsbMixer(speaker, level, prompt) if not speaker.sink and speaker.device == DEVICE else None
+    if usb:
+        if not usb.refresh():
+            print("等待 MCP01 接入，DDS 继续监听", flush=True)
+    elif level is not None:
+        speaker.volume(level)
 
     def receive(topic, message):
         try:
-            pending.put_nowait((topic, check(topic, message.data)))
+            address = usb_address() if usb else None
+            if usb and not address:
+                print("MCP01 离线，忽略播放请求", file=sys.stderr)
+                return
+            pending.put_nowait((topic, check(topic, message.data), address))
         except ValueError as error:
             print(f"忽略消息，{error}", file=sys.stderr)
         except Full:
@@ -138,7 +225,10 @@ def serve(speaker):
 
     def adjust(message):
         try:
-            speaker.volume(message.data)
+            if usb:
+                usb.refresh(message.data)
+            else:
+                speaker.volume(message.data)
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             print(f"调节音量失败，{error}", file=sys.stderr)
 
@@ -153,9 +243,18 @@ def serve(speaker):
             stack.callback(subscriber.Close)
         print(f"正在监听 {SAY}、{PLAY} 和 {VOLUME}，输出到 {speaker.player[-1]}", flush=True)
         while True:
-            topic, data = pending.get()
+            if usb:
+                usb.refresh()
+                usb.announce()
             try:
-                speaker.play(topic, data)
+                topic, data, address = pending.get(timeout=0.5 if usb else None)
+            except Empty:
+                continue
+            if usb and (not usb.refresh() or address != usb.address):
+                print("MCP01 未就绪或已换设备，忽略旧请求", file=sys.stderr)
+                continue
+            try:
+                speaker.play(topic, data, address)
                 print(f"{topic} 播放完成", flush=True)
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
                 print(f"播放失败，{error}", file=sys.stderr)
@@ -194,6 +293,7 @@ def main():
         cmd.add_argument("--basic", action="store_true", help="改用轻量的 eSpeak NG")
     server.add_argument("--audio-dir", type=Path, default=ROOT / "Audio", help="录音目录")
     server.add_argument("--volume", help="启动音量 0 到 100，默认保持不变")
+    server.add_argument("--ready-volume", help="MCP01 接入提示音量，需同时指定 --volume")
     volume.add_argument("level", help="音量 0 到 100")
     sender.add_argument("text", help="要说的文字")
     clip.add_argument("name", choices=CLIPS)
@@ -215,9 +315,11 @@ def main():
         if args.command == "serve":
             signal.signal(signal.SIGTERM, signal.default_int_handler)
             speaker = Speaker(args.device, args.sink, args.audio_dir, args.basic)
-            if args.volume is not None:
-                speaker.volume(args.volume)
-            serve(speaker)
+            if args.ready_volume is not None:
+                check(VOLUME, args.ready_volume)
+                if args.volume is None:
+                    parser.error("--ready-volume 必须和 --volume 一起使用")
+            serve(speaker, args.volume, args.ready_volume)
         elif args.command == "say":
             send(SAY, args.text)
         elif args.command == "volume":

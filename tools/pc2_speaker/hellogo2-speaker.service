@@ -1,0 +1,16 @@
+[Unit]
+Description=HelloGo2 MCP01 DDS speaker
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/hellogo2-speaker
+EnvironmentFile=%h/hellogo2-speaker/speaker.conf
+ExecStart=%h/hellogo2-speaker/run.sh serve ${INTERFACE} --domain ${DOMAIN} --volume ${VOLUME} --ready-volume ${READY_VOLUME}
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=8
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

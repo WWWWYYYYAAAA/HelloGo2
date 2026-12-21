@@ -2,7 +2,17 @@
 
 把 Lenovo MCP01 插在 Go2 的 PC2 上。PC2 在本地合成语音、播放录音和调音量。其他电脑通过 Unitree SDK2 Python 和 Cyclone DDS 发文字。全程无需 ROS，也不会发送运动指令。
 
-## PC2 上安装一次
+## PC2 精简部署（推荐）
+
+PC2 已有 Cyclone DDS 时，在开发电脑执行以下命令。只传输独立音响服务、精简的 SDK2 通道和语音所需文件。用户级服务无需登录即可启动，支持热插拔和 85% 音量的英文接入提示。详见[安装、配置和测试](pc2_speaker/README.md)。
+
+```bash
+bash tools/pc2_speaker/deploy.sh unitree@192.168.123.102 eth0 75 85
+```
+
+## 在 PC2 的完整仓库内安装系统服务
+
+下面使用系统级服务。两种安装方式只选一种，以免重复播放。
 
 x86_64 和 ARM64（aarch64）都用下面的安装命令。支持 Ubuntu 20.04 的系统 Python 3.8 和 Ubuntu 22.04 的系统 Python 3.10。在 PC2 上用普通用户进入含这些工具的 HelloGo2 仓库。首次安装需要联网，运行时可以离线。用 `ip -br addr` 找出连接 Go2 的网卡名，替换下面的 `eth0`。用 `aplay -l` 检查声卡列表中有无 `MCP01`。
 
@@ -11,7 +21,7 @@ bash tools/install_speaker.sh eth0 75
 journalctl -u hellogo2-speaker -n 30 --no-pager
 ```
 
-安装脚本调用 [SDK2 基础安装](../third_party/README.md)，为当前用户安装 sherpa-onnx 1.12.40，下载并校验[英文 Lessac 模型](https://k2-fsa.github.io/sherpa/onnx/tts/all/English/vits-piper-en_US-lessac-medium.html)。它先静音自检，再写入并启用 `hellogo2-speaker.service`。程序使用 `/usr/bin/python3` 和当前用户的依赖，无需虚拟环境。启动后看见“正在监听”再发送。网卡未就绪或找不到声卡时，服务会在启动失败后重试。
+安装脚本调用 [SDK2 基础安装](../third_party/README.md)，为当前用户安装 sherpa-onnx 1.12.40，下载并校验[英文 Lessac 模型](https://k2-fsa.github.io/sherpa/onnx/tts/all/English/vits-piper-en_US-lessac-medium.html)。它先静音自检，再写入并启用 `hellogo2-speaker.service`。程序使用 `/usr/bin/python3` 和当前用户的依赖，无需虚拟环境。启动后看见“正在监听”再发送。网卡未就绪时服务会在启动失败后重试。未接音响时它会继续监听 DDS，等待 MCP01 接入。
 
 - 开机音量默认 75%。想改变开机音量，替换安装命令最后的数值再运行。加上 `--print` 只预览服务文件。
 - 用 `sudo systemctl restart hellogo2-speaker` 重启。用 `sudo systemctl disable --now hellogo2-speaker` 停止并关闭自启。
@@ -96,4 +106,4 @@ python3 -m tools.speaker say lo "Hello, class!" --domain 88
 | ARM64，QEMU + Ubuntu 20.04 用户空间，Python 3.8.2 | 英文 WAV 合成、与 x86_64 双向 DDS 通信、静音点播 |
 | ARM64，QEMU + Ubuntu 22.04 用户空间，Python 3.10.4 | 同上 |
 
-ARM64 测试使用交叉编译的 Cyclone DDS 0.10.5 和 0.10.2 Python 绑定。ARM64 的 USB 输出、实际合成延迟和 systemd 开机启动仍需在 PC2 真机上确认。
+ARM64 测试使用交叉编译的 Cyclone DDS 0.10.5 和 0.10.2 Python 绑定。另在 Go2 PC2 的 Jetson Orin NX（ARM64、Ubuntu 20.04、Python 3.8.10）上验证了精简服务的 DDS 通信、MCP01 输出、调音量、热插拔和用户级服务启动。已检查自启和 linger 设置，未进行整机重启。
