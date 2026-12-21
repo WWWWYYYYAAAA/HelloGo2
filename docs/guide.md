@@ -9,12 +9,12 @@
 
 ## 控制权和按键
 
-1. `python3 scripts/main.py eth0` 开启原地互动。另一个选择是 `python3 scripts/drive.py eth0` 低速驾驶。两个脚本都可以加 `--web`，无需另开相机进程。
+1. `python3 scripts/main.py eth0` 开启原地互动。另一个选择是 `python3 scripts/drive.py eth0` 低速驾驶。两者默认开启网页，不用另开测试程序。如果已有测试程序占用 8080，先按 Ctrl+C 退出它。
 2. 等待「原厂手动」提示。回中后只按住 L1 一秒，看到接管完成再操作。程序通过 [SportClient](https://github.com/unitreerobotics/unitree_sdk2_python/blob/814556d15970dd2ecf1c9984e845ca02ab07e206/unitree_sdk2py/go2/sport/sport_client.py) 请求 `SwitchJoystick(False)`，停车，并等待新的手柄数据。若当前固件关闭原厂摇杆时也停止发布手柄数据，程序会退出接管。先验证固件行为，不能假定原厂组合键在接管中仍然生效。
 3. **手势互动（main.py）** 单独长按 L1 一秒，接管后可松手。再次按下 L1 就会请求停车并退出，按住退出键不会重新进入。互动期间保持摇杆回中。**松开首次长按的 L1 不会停止已加载的轨迹**。混按、拨动摇杆、失联或无效视觉输入会中断互动，恢复后需重新长按。
 4. **驾驶（drive.py）** 持续按住 L1。左摇杆控制前后和横移，右摇杆左右控制转向。限速 0.25 m/s、0.6 rad/s，只约束本程序的速度指令。先回中，再松开 L1 请求停车。原厂 L2+A、L2+B 已有用途，L1 加其他按键也可能触发原厂动作。
 5. 摇杆偏转时先请求停车，等待回中再交还。异常退出、Ctrl+C、SIGTERM 时程序会尽力发送 `StopMove()` 并恢复 `SwitchJoystick(True)`。确认手柄已恢复后再靠近。强制终止、断电、链路中断时无法保证恢复。
-6. `python3 scripts/main.py eth0 --web` 会通过 [PC2 音响服务](../tools/README.md) 播报英文 “Gesture mode on” 和 “Gesture mode off”。Dashboard 的 Voice prompt volume 可调节 PC2 音量。音响未连接、静音或有其他音频排队时，提示可能缺失或延迟。网页关闭不影响控制程序。
+6. `python3 scripts/main.py eth0` 会通过 [PC2 音响服务](../tools/README.md) 播报英文 “Gesture mode on” 和 “Gesture mode off”。Dashboard 的 Voice prompt volume 可调节 PC2 音量。音响未连接、静音或有其他音频排队时，提示可能缺失或延迟。网页关闭不影响控制程序。
 7. 语音反映程序模式，不确认动作实际完成。SDK 的 `Move` 不等执行回复，`StopMove` 不保证打断正在执行的招手、比心或舞蹈。软件停车不能替代独立的紧急停止措施。
 
 手柄超过 0.30 秒、运动状态或测距超过 0.50 秒、互动图像超过 0.75 秒没有更新，或者前方读数不大于 0.60 m，程序会取消接管。状态恢复后需重新回中并按住 L1。这里只检查前方距离，无法防护侧面、后方、台阶或一切障碍物。DDS 时间戳按本机收包时间计，若固件持续重发失联前的手柄数据，程序无法识别无线失联。
@@ -27,14 +27,16 @@ YOLOv8n 筛选置信度至少 50% 的人。框宽超过画面 30% 且高超过 5
 | --- | --- | --- |
 | 张开单掌 | Hello | 开 |
 | 双手拇指与食指围成心形 | Heart | 开 |
-| 单手 V 字 | Dance1 | 关 |
-| 双手食指向上 | Dance2 | 关 |
+| 单手 V 字 | Dance1 | 开 |
+| 双手食指向上 | Dance2 | 开 |
 
-- `python3 scripts/main.py eth0 --trajectory examples/step.csv --web` 会**反复**前进一秒并暂停两秒。CSV 依次为前进速度、左移速度、转向角速度和秒数。表头使用 `vx,vy,wz,time` 或 `vx,vy,wz,duration`。默认原地，参考 [stand.csv](../examples/stand.csv)。
-- `--look` 启用小幅抬头。仅在具备足够空间且确认固件支持后才考虑 `--dance`。原项目的手势倒立未开放。
+- `python3 scripts/main.py eth0 --trajectory examples/step.csv` 会**反复**前进一秒并暂停两秒。CSV 依次为前进速度、左移速度、转向角速度和秒数。表头使用 `vx,vy,wz,time` 或 `vx,vy,wz,duration`。默认原地，参考 [stand.csv](../examples/stand.csv)。
+- `main.py` 默认在行人靠近时小幅抬头，并允许手势触发舞蹈。确认固件支持并预留足够空间后再进入互动。加 `--no-look` 关闭抬头，加 `--no-dance` 关闭舞蹈，两项可组合。原项目的手势倒立未开放。
 - `--audio 路径` 可选本机 16 位 PCM 音效，文件名为 `Hello.wav`、`baby_gowl_heart.wav`、`dance_music_23sec.wav` 和 `dance2_35sec.wav`。使用运行脚本的电脑默认音频设备，需要 PortAudio（`sudo apt install libportaudio2`），不修改系统音量。
 
 ## 网页和数据
+
+`main.py`、`drive.py`、`monitor.py`、`web.py`、`vision_web.py` 和 `web_test.py` 默认提供网页。使用 `--headless` 只在终端运行。此选项不会关闭手势互动所需的视觉推理或改变动作开关。旧命令中的 `--web`、`--look` 和 `--dance` 仍可使用。
 
 网页默认英文。在右上角选择简体中文、繁體中文或 English。监控、交互指南和相机测试页会按所选语言显示。偏好保存在当前浏览器的本地存储中，按键名和 SDK 指令名保留原样。
 

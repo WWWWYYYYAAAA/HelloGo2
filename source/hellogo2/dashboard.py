@@ -1,5 +1,6 @@
 """网页监测，可选的 PC2 音响测试。网页没有运动接口。"""
 
+import argparse
 import base64
 import json
 import math
@@ -16,6 +17,17 @@ BUTTONS = ("R1", "L1", "START", "SELECT", "R2", "L2", "F1", "F3",
            "A", "B", "X", "Y", "↑", "→", "↓", "←")
 HTML = Path(__file__).with_name("dashboard.html")
 LANGUAGES = HTML.with_name("languages.js")
+
+
+def add_web_options(parser):
+    """默认提供本机网页。保留旧的 --web 写法。"""
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--headless", dest="web", action="store_false",
+                       help="关闭默认网页服务，在终端运行")
+    group.add_argument("--web", dest="web", action="store_true", help=argparse.SUPPRESS)
+    parser.set_defaults(web=True)
+    parser.add_argument("--host", default="127.0.0.1", help="网页监听地址，默认仅本机访问")
+    parser.add_argument("--port", type=int, default=8080, help="网页端口，默认 8080")
 
 
 def number(value):

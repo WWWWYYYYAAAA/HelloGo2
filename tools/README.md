@@ -41,7 +41,7 @@ python3 -m tools.speaker play eth0 Hello
 python3 -m tools.speaker volume eth0 0
 ```
 
-在 `python3 scripts/web_test.py eth0` 或 `python3 scripts/main.py eth0 --web` 的 Dashboard 里，拖动音量滑块即可发送指令。进入和退出手势互动时，main.py 会在后台向 PC2 发送英文提示，驾驶和测试脚本不会触发切换。
+在 `python3 scripts/web_test.py eth0` 或 `python3 scripts/main.py eth0` 的 Dashboard 里，拖动音量滑块即可发送指令。进入和退出手势互动时，main.py 会在后台向 PC2 发送英文提示，驾驶和测试脚本不会触发切换。
 
 MCP01 的硬件音量最高为 100%。101–200% 会把硬件保持在上限，并在播放时对本服务的 16 位 PCM 音频施加 1.01–2 倍软件增益。峰值经过软限幅。实际响度取决于原录音，200% 不代表听起来响两倍。建议先用低音量测试。
 

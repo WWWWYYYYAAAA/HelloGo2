@@ -125,8 +125,8 @@ const labels = {
  pointUp: ['双手食指同时向上','雙手食指同時向上','Point both index fingers up'],
  dance1: ['舞蹈一','舞蹈一','Dance 1'],
  dance2: ['舞蹈二','舞蹈二','Dance 2'],
- danceOn: ['舞蹈已开启，请让老师确认周围空间充足。','舞蹈已開啟，請讓老師確認周圍空間充足。','Dancing is enabled. Ask your teacher to check that there is enough room.'],
- danceOff: ['舞蹈已关闭。只有老师在互动命令后加上 --dance 才会启用。','舞蹈已關閉。只有老師在互動指令後加上 --dance 才會啟用。','Dancing is off. Teachers can enable it by adding --dance to the gesture mode command.'],
+ danceOn: ['舞蹈已开启，请先确认周围空间充足。启动 main.py 时可加 --no-dance 关闭。','舞蹈已開啟，請先確認周圍空間充足。啟動 main.py 時可加 --no-dance 關閉。','Dancing is on. Check that there is enough room. Start main.py with --no-dance to disable it.'],
+ danceOff: ['当前程序未启用舞蹈。','目前程式未啟用舞蹈。','Dancing is off in this session.'],
  driving: ['用手柄驾驶','用手把駕駛','Drive with the controller'],
  drivingText: [
   '运行 drive.py 时，摇杆回中后单独长按 L1 一秒。驾驶期间全程按住 L1，先回中再松手停车。',

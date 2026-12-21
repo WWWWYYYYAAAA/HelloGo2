@@ -14,7 +14,7 @@ from threading import Event
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "source"), str(ROOT)]
 from hellogo2.control import Pad
-from hellogo2.dashboard import serve
+from hellogo2.dashboard import add_web_options, serve
 from hellogo2.robot import Sensors
 from hellogo2.vision import Camera
 from tools import speaker
@@ -54,8 +54,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("interface", help="连接 Go2 和 PC2 的网卡名")
     parser.add_argument("--domain", type=int, default=0, help="DDS 域，与 PC2 音响服务一致")
-    parser.add_argument("--host", default="127.0.0.1", help="网页监听地址，默认仅本机访问")
-    parser.add_argument("--port", type=int, default=8080)
+    add_web_options(parser)
     parser.add_argument("--models", type=Path, default=ROOT / "models")
     args = parser.parse_args()
 
@@ -73,15 +72,24 @@ def main():
     with ExitStack() as stack:
         sensors = DisplaySensors()
         sensors.subscribe(stack)
-        web = stack.enter_context(serve(args.host, args.port, args.interface,
-                                        sensors.snapshot(None), "test", speaker=speaker))
-        camera = stack.enter_context(Camera(args.models, web=True, preview=True))
+        web = None
+        if args.web:
+            web = stack.enter_context(serve(args.host, args.port, args.interface,
+                                            sensors.snapshot(None), "test", speaker=speaker))
+        camera = stack.enter_context(Camera(args.models, web=args.web, preview=True))
+        last_print = 0
         print("测试模式不发送运动指令。手柄原厂功能仍然有效。", flush=True)
         while not stop.is_set():
             status = camera.warning or "testControllerNotice"
             if camera.error:
                 status = f"视觉异常 {camera.error}"
-            web.latest = (sensors.snapshot(camera.display_scene), status, "只读监测", args.interface)
+            if web:
+                web.latest = (sensors.snapshot(camera.display_scene), status, "只读监测", args.interface)
+            elif time.monotonic() - last_print >= 0.5:
+                data = sensors.snapshot(camera.scene)
+                print(f"{camera.error or camera.warning or ''} {data.pad} | 前方 {data.distance:.2f} m"
+                      f" | sport error={data.error} | {data.scene}", flush=True)
+                last_print = time.monotonic()
             stop.wait(0.05)
 
 

@@ -3,14 +3,15 @@
 import argparse
 import signal
 import sys
-from contextlib import ExitStack
+import time
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "source"))
 from hellogo2.control import Inputs
-from hellogo2.dashboard import serve
+from hellogo2.dashboard import add_web_options, serve
 from hellogo2.vision import Camera, Detector
 
 
@@ -18,8 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("interface", nargs="?", help="连接 Go2 的网卡名")
     parser.add_argument("--models", type=Path, default=ROOT / "models")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8080)
+    add_web_options(parser)
     parser.add_argument("--check", action="store_true", help="只测试本地推理，无需机器人")
     args = parser.parse_args()
     if not (args.models / "yolov8n.onnx").is_file():
@@ -40,14 +40,20 @@ def main():
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
     ChannelFactoryInitialize(0, args.interface)
-    with serve(args.host, args.port, args.interface, Inputs(), "vision") as web:
-        with Camera(args.models, web=True, yolo_only=True) as camera:
+    server = serve(args.host, args.port, args.interface, Inputs(), "vision") if args.web else nullcontext()
+    with server as web:
+        with Camera(args.models, web=args.web, yolo_only=True) as camera:
+            last_print = 0
             while not stop.is_set():
                 if camera.error:
                     raise RuntimeError(f"相机或 YOLO 推理失败，{camera.error}") from camera.error
                 scene = camera.display_scene
                 status = camera.warning or ("数据正常" if scene else "等待实时画面")
-                web.latest = (Inputs(scene=scene), status, "只读", args.interface)
+                if web:
+                    web.latest = (Inputs(scene=scene), status, "只读", args.interface)
+                elif time.monotonic() - last_print >= 0.5:
+                    print(f"{status} | {camera.scene}", flush=True)
+                    last_print = time.monotonic()
                 stop.wait(0.03)
 
 

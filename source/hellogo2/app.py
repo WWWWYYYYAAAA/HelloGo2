@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Event
 
-from .dashboard import serve
+from .dashboard import add_web_options, serve
 from .control import Controller, Inputs, L1, Pad, ZERO, load_route
 from .robot import Sensors, SportSession, connect_sport
 from .vision import Camera, Scene
@@ -99,7 +99,10 @@ def run(args):
             web = stack.enter_context(serve(args.host, args.port, args.interface,
                                             sensors.snapshot(None), program, args.dance,
                                             speaker=args.speaker))
-        camera = stack.enter_context(Camera(args.models, args.web)) if args.vision else None
+        # 驾驶和基本监测的网页可以只预览视频，无需额外安装手势模型。
+        camera = None
+        if args.vision or args.web:
+            camera = stack.enter_context(Camera(args.models, args.web, preview=not args.vision))
         if not args.monitor:
             play = audio_player(args.audio, stack) if args.audio else None
             announce = voice_prompts(args.speaker, stack) if args.speaker else None
@@ -107,6 +110,8 @@ def run(args):
             controller = Controller(session, route, drive=args.drive, dance=args.dance,
                                     look=args.look, announce=announce)
             stack.callback(controller.close)
+            if not args.drive:
+                print(f"抬头{'开启' if args.look else '关闭'}，舞蹈{'开启' if args.dance else '关闭'}。")
             print("真机模式，请先确认原厂手柄可用、机器狗已站稳、场地已清空。")
         else:
             print("只读监测，原厂手柄仍有效。")
@@ -142,24 +147,25 @@ def run(args):
             stop.wait(max(0, 0.05 - (time.monotonic() - now)))
 
 
-def start(*, monitor=False, drive=False, web=False, speaker=None):
+def start(*, monitor=False, drive=False, speaker=None):
     parser = argparse.ArgumentParser(description="Go2 只读检查" if monitor else "Go2 高层控制")
     parser.add_argument("interface", help="连接 Go2 的网卡名")
     parser.set_defaults(monitor=monitor, drive=drive, speaker=speaker, vision=not drive and not monitor,
                         trajectory=None, audio=None, look=False, dance=False)
-    parser.add_argument("--web", action="store_true", default=web, help="开启网页监控，互动模式可调节 PC2 的提示音量")
-    parser.add_argument("--host", default="127.0.0.1", help="网页监听地址，默认只允许本机访问")
-    parser.add_argument("--port", type=int, default=8080)
+    add_web_options(parser)
     parser.add_argument("--models", type=Path, default=Path(__file__).resolve().parents[2] / "models")
     if monitor:
-        parser.add_argument("--vision", action="store_true", help="同时检查视觉")
+        parser.add_argument("--vision", action="store_true", help="要求完整视觉模型，关闭网页时仍检查视觉")
     elif not drive:
         parser.add_argument("--trajectory", type=Path, help="循环轨迹 CSV，默认原地")
-        parser.add_argument("--dance", action="store_true", help="允许舞蹈手势")
-        parser.add_argument("--look", action="store_true", help="行人靠近时小幅抬头")
+        parser.set_defaults(dance=True, look=True)
+        for name, description in (("look", "行人靠近时小幅抬头"), ("dance", "手势触发舞蹈")):
+            group = parser.add_mutually_exclusive_group()
+            group.add_argument("--no-" + name, dest=name, action="store_false",
+                               help="关闭默认启用的" + description)
+            group.add_argument("--" + name, dest=name, action="store_true", help=argparse.SUPPRESS)
         parser.add_argument("--audio", type=Path, help="可选本地音效目录")
     args = parser.parse_args()
-    args.vision = args.vision or args.web
     if args.vision and any(not (args.models / name).is_file()
                            for name in ("gesture_recognizer.task", "yolov8n.onnx")):
         parser.error("缺少视觉模型，请先运行 python3 scripts/download_models.py")
