@@ -28,7 +28,7 @@ class Go2Inputs(unittest.TestCase):
         self.frame()
 
     def frame(self, keys=0, direct=False, flag=4, code=100, height=.32, distance=2.8,
-              speed=0., roll=0., tick=None, gesture="", person=False, pitch=.03):
+              speed=0., roll=0., tick=None, gesture="", person=False, pitch=.03, boxes=(), camera=True):
         self.now += .05
         raw = struct.pack("<2sH5f16x", b"UQ", keys, 0, 0, 0, 0, 0)
         self.sensors.on_remote(SimpleNamespace(wireless_remote=raw if flag == 4 else bytes(40),
@@ -39,7 +39,8 @@ class Go2Inputs(unittest.TestCase):
                               imu_state=SimpleNamespace(rpy=(roll, pitch, .1)),
                               velocity=(speed, 0, 0), yaw_speed=0))
         self.sensors.on_range(SimpleNamespace(point=SimpleNamespace(x=distance)))
-        x = self.sensors.snapshot(Scene(self.now, person or bool(gesture), gesture))
+        scene = Scene(self.now, person or bool(gesture), gesture, boxes) if camera else None
+        x = self.sensors.snapshot(scene)
         self.ctrl.tick(self.now, x)
         return x
 
@@ -234,7 +235,7 @@ class Go2Inputs(unittest.TestCase):
             sport = telemetry(x, "", "", "", expected=self.ctrl.expected)["sport"]
             self.assertTrue(sport["ready"])
             self.assertAlmostEqual(sport["pitch"], -8.594, places=2)
-            for _ in range(63):
+            for _ in range(43):
                 self.frame(code=1091, pitch=-.15)
             self.sport.Euler.assert_called_with(0., 0., 0.)
             self.frame()
@@ -302,7 +303,7 @@ class Go2Inputs(unittest.TestCase):
 
     def test_leave_pose_without_range(self):
         self.pose_without_range()
-        for _ in range(63):
+        for _ in range(43):
             self.frame(code=1091, distance=math.inf, pitch=-.065)
         self.sport.Euler.assert_called_with(0., 0., 0.)
         self.sport.StopMove.assert_called_with()
@@ -374,7 +375,7 @@ class Go2Inputs(unittest.TestCase):
         self.ctrl.route = [((.1, 0, 0), 10)]
         self.ctrl.travels = True
         self.pose_without_range()
-        for _ in range(63):
+        for _ in range(43):
             self.frame(code=1091, distance=math.inf, pitch=-.07)
         self.frame(distance=math.inf)
         self.assertEqual(self.ctrl.status, "等待姿态复位")
@@ -405,3 +406,37 @@ class Go2Inputs(unittest.TestCase):
         self.enter()
         self.frame(pitch=math.nan)
         self.assertFalse(self.ctrl.interacting)
+
+    def test_hold_until_two_seconds_of_empty_frames(self):
+        self.pose_without_range()
+        self.frame(person=True, code=1091, distance=math.inf, pitch=-.048)
+        self.assertTrue(self.session.tilted)
+
+        def sample(**kwargs):
+            self.frame(code=1091, distance=math.inf, pitch=-.1, **kwargs)
+
+        for _ in range(39):
+            sample()
+        # 远处仍能看见人体框，不能把“未靠近”当作“无人”。
+        for _ in range(90):
+            sample(boxes=((.1, .2, .12, .34, .85),))
+        self.assertIsNone(self.ctrl.empty_since)
+        for _ in range(38):
+            sample()
+        sample(person=True)
+        for _ in range(30):
+            sample()
+        sample(camera=False)
+        self.assertIsNone(self.ctrl.empty_since)
+        for _ in range(40):
+            sample()
+        self.assertAlmostEqual(self.now - self.ctrl.empty_since, 1.95)
+        self.sport.Euler.assert_called_once_with(0., -.78, 0.)
+        self.sport.Pose.assert_called_once_with(True)
+        sample()
+        self.assertEqual(self.sport.Euler.call_args_list,
+                         [call(0., -.78, 0.), call(0., 0., 0.)])
+        self.assertTrue(self.ctrl.interacting)
+        self.sport.SwitchJoystick.assert_called_once_with(False)
+        self.frame()
+        self.assertEqual(self.ctrl.status, "原地等待行人")

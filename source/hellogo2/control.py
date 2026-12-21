@@ -10,6 +10,7 @@ from .vision import Scene
 L1 = 1 << 1
 HOLD_SECONDS = 1.0
 CLEAR_SECONDS = 1.0
+LOOK_RELEASE_SECONDS = 2.0
 POSE = 1091
 DEAD_ZONE = 0.15
 MIN_CLEARANCE = 0.40  # m
@@ -168,6 +169,7 @@ class Controller:
         self.elapsed = 0
         self.playing = False
         self.last_seen = None
+        self.empty_since = None
         self.look_sent = None
         self.look_failed = False
         self.pending_gesture = None
@@ -309,6 +311,7 @@ class Controller:
             return
         self._set_interaction(True)
         if self.exit_since is not None:
+            self.empty_since = None
             self.pending_gesture = None
         if now < self.session.pose_until and not inputs.has_range(now):
             self.status = "等待姿态复位"
@@ -342,21 +345,27 @@ class Controller:
             self._confirm_gesture(inputs, now)
             return
         if scene.person:
+            self.empty_since = None
             self._interact(inputs, now)
-        elif self.last_seen is not None and now - self.last_seen < 3:
+        elif self.last_seen is not None and self._hold_for_person(scene, now):
             self.gesture = ""
-            self.status = "暂未看到行人，保持互动"
+            self.gesture_since = None
         else:
             leaving_pose = self.session.pose_started is not None
             self.session.level()
             self.look_sent = None
             self.look_failed = False
-            self.last_seen = None
             self.gesture = ""
             self.responded = False
             if leaving_pose:
                 self.status = "等待姿态复位"
                 return
+            # 回正和移动分开计时，显式加载的行走轨迹仍需等满原来的 3 秒。
+            if self.travels and self.last_seen is not None and now - self.last_seen < 3:
+                self.status = "暂未看到行人，保持互动"
+                return
+            self.last_seen = None
+            self.empty_since = None
             if self.blocked:
                 self.status = "请保持周围空旷，仍可抬头和招手"
                 return
@@ -373,6 +382,18 @@ class Controller:
             self.session.move(velocity)
             self.playing = True
 
+    def _hold_for_person(self, scene, now):
+        # 靠近才触发抬头。抬头后检测框可能缩小，只要画面里还有人就维持姿态。
+        if self.session.tilted and scene.boxes:
+            self.last_seen = now
+            self.empty_since = None
+            self.status = "保持抬头，等待手势"
+            return True
+        if self.empty_since is None:
+            self.empty_since = scene.stamp
+        self.status = "暂未看到行人，保持互动"
+        return scene.stamp - self.empty_since < LOOK_RELEASE_SECONDS
+
     def _exit_requested(self, pad):
         # 持续按住进入键不会退出。两次短按之间即使只松开一帧，也重新计时。
         if not pad.keys:
@@ -386,6 +407,8 @@ class Controller:
         return self.exit_since is not None and pad.stamp - self.exit_since >= HOLD_SECONDS
 
     def _wait_for_data(self, now, reason):
+        # 无效图像不能作为无人帧。
+        self.empty_since = None
         if self.wait_since is None:
             self.wait_since = now
             self.playing = False
@@ -448,7 +471,11 @@ class Controller:
             self.status = "正在抬头"
             return
         if len(inputs.attitude) == 2 and inputs.attitude[1] <= -0.05:
+            # 1.5 秒只用于首次确认，已确认后不因俯仰读数波动而主动回正。
+            self.look_sent = None
             self.status = "已抬头，等待手势"
+        elif self.look_sent is None:
+            self.status = "保持抬头，等待手势"
         elif now - self.look_sent >= 1.5:
             self.session.level()
             self.look_failed = True

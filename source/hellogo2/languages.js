@@ -104,9 +104,9 @@ const labels = {
  ],
  face: ['面向相机，张开一只手','面向相機，張開一隻手','Face the camera and open one hand'],
  faceText: [
-  '一次一人，在老师划定的位置举手。监控页显示“有人靠近”后，让手掌留在画面中的蓝框内，保持约半秒。',
-  '一次一人，在老師指定的位置舉手。監控頁顯示「有人靠近」後，讓手掌留在畫面中的藍框內，保持約半秒。',
-  'Take turns standing where your teacher indicates. When the dashboard says “Person nearby”, hold your open palm inside the blue box for about half a second.'
+  '一次一人，在老师划定的位置举手。监控页显示“有人靠近”后，让手掌留在画面中的蓝框内，保持约半秒。抬头后，画面中连续两秒没有人才会自动回正。',
+  '一次一人，在老師指定的位置舉手。監控頁顯示「有人靠近」後，讓手掌留在畫面中的藍框內，保持約半秒。抬頭後，畫面中連續兩秒沒有人才會自動回正。',
+  'Take turns standing where your teacher indicates. When the dashboard says “Person nearby”, hold your open palm inside the blue box for about half a second. Go2 keeps its head up until no one has been in view for two seconds.'
  ],
  response: ['看回应，再放下手','看回應，再放下手','Wait for Go2 to respond'],
  responseText: [
@@ -210,6 +210,7 @@ const messages = {
  '请放下手后重试':['請放下手後重試','Lower your hand and try again'],
  '等待姿态复位':['等待姿態復位','Returning to level'],
  '原地等待行人':['原地等待行人','Standing by for a person'],
+ '保持抬头，等待手势':['保持抬頭，等待手勢','Holding head up. Waiting for a gesture.'],
  '暂未看到行人，保持互动':['暫時未看到行人，保持互動','Person out of view. Gesture mode stays on.'],
  '行人靠近，等待手势':['行人靠近，等待手勢','Person nearby. Waiting for a gesture.'],
  '已识别舞蹈手势，舞蹈未启用':['已辨識舞蹈手勢，舞蹈未啟用','Dance gesture detected. Dancing is off.'],
