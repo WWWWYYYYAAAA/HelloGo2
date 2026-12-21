@@ -5,11 +5,11 @@
 - 示例面向可用 SDK2 高层服务的 Go2 和双摇杆手柄。保持原厂运动服务开启。不要同时运行其他控制器、App 动作或另一个 HelloGo2 控制进程。
 - 按[官方网络说明](https://support.unitree.com/home/en/developer/Quick_start)连接一台机器狗，用 `ip -br addr` 查看网卡名。先按[手柄说明书](https://static.generation-robots.com/media/Go2-Handheld-Remote-Control.pdf)检查原厂控制与紧急处置方式。操作人应能独立停止机器人。
 - 在隔离场地由成人测试。先让 Go2 站稳，保持人与机器狗有足够间距。不要让学生围在机器人旁试动作。程序不会自动站起、趴下、进入阻尼或做倒立。
-- 用 `python controller.py eth0` 核对 L1 为 `0x0002`。运行 `python monitor.py eth0 --vision` 检查摇杆方向、回中值、测距和相机。只读脚本不会禁止原厂动作。确认 `rt/utlidar/range_info` 的 `point.x` 与前方已知距离相符后再测试控制。
+- 用 `python3 scripts/controller.py eth0` 核对 L1 为 `0x0002`。运行 `python3 scripts/monitor.py eth0 --vision` 检查摇杆方向、回中值、测距和相机。只读脚本不会禁止原厂动作。确认 `rt/utlidar/range_info` 的 `point.x` 与前方已知距离相符后再测试控制。
 
 ## 控制权和按键
 
-1. `python main.py eth0` 开启原地互动。另一个选择是 `python drive.py eth0` 低速驾驶。两个脚本都可以加 `--web`，无需另开相机进程。
+1. `python3 scripts/main.py eth0` 开启原地互动。另一个选择是 `python3 scripts/drive.py eth0` 低速驾驶。两个脚本都可以加 `--web`，无需另开相机进程。
 2. 等待「原厂手动」提示。回中后只按住 L1 一秒，看到接管完成再操作。程序通过 [SportClient](https://github.com/unitreerobotics/unitree_sdk2_python/blob/814556d15970dd2ecf1c9984e845ca02ab07e206/unitree_sdk2py/go2/sport/sport_client.py) 请求 `SwitchJoystick(False)`，停车，并等待新的手柄数据。若当前固件关闭原厂摇杆时也停止发布手柄数据，程序会退出接管。先验证固件行为，不能假定原厂组合键在接管中仍然生效。
 3. 驾驶时，左摇杆控制前后和横移，右摇杆左右控制转向。限速 0.25 m/s、0.6 rad/s，只约束本程序的速度指令。互动时保持摇杆回中。保持单独按住 L1，不使用原程序的 LT+A/B/X/Y。原厂 L2+A、L2+B 已有用途，L1 加其他按键也可能触发原厂动作。
 4. 先回中，再松开 L1。松开、混按或互动时偏转摇杆会取消程序控制。摇杆仍偏转时先请求停车，等待回中再交还。异常退出、Ctrl+C、SIGTERM 时程序会尽力发送 `StopMove()` 并恢复 `SwitchJoystick(True)`。确认手柄已恢复后再靠近。强制终止、断电、链路中断时无法保证恢复。
@@ -28,20 +28,20 @@ YOLOv8n 筛选置信度至少 50% 的人。框宽超过画面 30% 且高超过 5
 | 单手 V 字 | Dance1 | 关 |
 | 双手食指向上 | Dance2 | 关 |
 
-- `python main.py eth0 --trajectory examples/step.csv --web` 会**反复**前进一秒并暂停两秒。CSV 依次为前进速度、左移速度、转向角速度和秒数。表头使用 `vx,vy,wz,time` 或 `vx,vy,wz,duration`。默认原地，参考 [stand.csv](../examples/stand.csv)。
+- `python3 scripts/main.py eth0 --trajectory examples/step.csv --web` 会**反复**前进一秒并暂停两秒。CSV 依次为前进速度、左移速度、转向角速度和秒数。表头使用 `vx,vy,wz,time` 或 `vx,vy,wz,duration`。默认原地，参考 [stand.csv](../examples/stand.csv)。
 - `--look` 启用小幅抬头。仅在具备足够空间且确认固件支持后才考虑 `--dance`。原项目的手势倒立未开放。
-- `--audio 路径` 可选本机 16 位 PCM 音效，文件名为 `Hello.wav`、`baby_gowl_heart.wav`、`dance_music_23sec.wav` 和 `dance2_35sec.wav`。使用运行脚本的电脑默认音频设备，不修改系统音量。
+- `--audio 路径` 可选本机 16 位 PCM 音效，文件名为 `Hello.wav`、`baby_gowl_heart.wav`、`dance_music_23sec.wav` 和 `dance2_35sec.wav`。使用运行脚本的电脑默认音频设备，需要 PortAudio（`sudo apt install libportaudio2`），不修改系统音量。
 
 ## 网页和数据
 
-`python web.py eth0` 单独开启只读看板，浏览器访问 http://127.0.0.1:8080 。`--port 8090` 可更换端口。默认只在本机提供服务。跨电脑推荐 SSH 端口转发。也可以在可信的隔离局域网用 `--host` 指定本机局域网 IP，浏览器访问该 IP 和端口。网页没有登录和加密，能连接的人均能看到画面，不要暴露到公网。程序不保存相机录像。
+`python3 scripts/web.py eth0` 单独开启只读看板，浏览器访问 [实时监控](http://127.0.0.1:8080/) 或 [交互指南](http://127.0.0.1:8080/guide)。`--port 8090` 可更换端口。默认只在本机提供服务。跨电脑推荐 SSH 端口转发。也可以在可信的隔离局域网用 `--host` 指定本机局域网 IP，浏览器访问该 IP 和端口。网页没有登录和加密，能连接的人均能看到画面，不要暴露到公网。程序不保存相机录像。
 
 - `rt/wirelesscontroller` 提供按键和四轴，`rt/sportmodestate` 提供模式编号、错误码、高度、平移和转向速度。网页「程序指令」表示当前程序最近请求的动作，Move 后三个值依次为 vx、vy、wz。只读模式无法获知其他程序的运动请求。
 - 画面和检测框来自同一帧。只保留最新结果，帧率受硬件影响。无桌面环境请用网页替代 OpenCV 窗口。若视频服务不可用，检查网络、相机服务和其他占用相机的程序。
 
 ## 环境与验证
 
-- Linux x86_64 上分别验证了 Python 3.8.20 和 3.10.12。仅相机、手柄、驾驶和基本监测可只装 `python -m pip install -e .`。离线演示只需 Python 标准库。若找不到 Cyclone DDS，参考 [SDK 安装说明](https://github.com/unitreerobotics/unitree_sdk2_python#faq) 配置 `CYCLONEDDS_HOME`。
-- ARM64 未实测。优先在 Python 3.10 的电脑上通过网线运行。Jetson 上的 Python 3.8 需要另备适配平台的 MediaPipe Tasks 轮子，当前 PyPI 不提供对应旧版本。缺少视觉依赖时仍可运行基础脚本。x86_64 的 3.8 通过 [compat.py](../hellogo2/compat.py) 延迟解析 MediaPipe 类型注解，不改系统文件。
+- 在 Ubuntu 22.04 x86_64 上验证了系统 Python 3.10.12 和独立的 Python 3.8.20，尚未在 Ubuntu 20.04 系统上实测。仅相机、手柄、驾驶和基本监测可运行 `bash third_party/install.sh --basic`。参阅[安装说明](../third_party/README.md)。离线演示只需 Python 标准库。若找不到 Cyclone DDS，参考 [SDK 安装说明](https://github.com/unitreerobotics/unitree_sdk2_python#faq) 配置 `CYCLONEDDS_HOME`。
+- ARM64 未实测。优先在 Python 3.10 的电脑上通过网线运行。Jetson 上的 Python 3.8 需要另备适配平台的 MediaPipe Tasks 轮子，当前 PyPI 不提供对应旧版本。缺少视觉依赖时仍可运行基础脚本。x86_64 的 3.8 通过 [compat.py](../source/hellogo2/compat.py) 延迟解析 MediaPipe 类型注解，不改系统文件。
 - [YOLOv8n ONNX](https://huggingface.co/inference4j/yolov8n) 和 [手势模型](https://ai.google.dev/edge/mediapipe/solutions/vision/gesture_recognizer) 由下载脚本校验，模型和音效不随仓库分发。可在联网电脑准备好 `models/` 后拷到运行目录。
-- `python -m unittest discover -s tests` 运行离线测试。完成安装后，`python tests/loopback.py` 在本机 lo 的独立 DDS 域 87 模拟状态、运动服务与相机，无需机器人。回环测试不能验证真机固件、动作响应、手柄控制权切换或实际停车距离。
+- `python3 -m unittest discover -s tests` 运行离线测试。完成安装后，`python3 tests/loopback.py` 在本机 lo 的独立 DDS 域 87 模拟状态、运动服务与相机，无需机器人。回环测试不能验证真机固件、动作响应、手柄控制权切换或实际停车距离。

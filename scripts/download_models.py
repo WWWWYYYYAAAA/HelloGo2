@@ -1,4 +1,4 @@
-"""下载并核对课堂使用的YOLOv8n 和 MediaPipe 模型。"""
+"""下载并核对课堂使用的 YOLOv8n 和 MediaPipe 模型。"""
 
 from hashlib import sha256
 from pathlib import Path
@@ -16,7 +16,7 @@ MODELS = {
 }
 
 
-def prepare(directory=Path("models")):
+def prepare(directory=Path(__file__).resolve().parents[1] / "models"):
     directory.mkdir(parents=True, exist_ok=True)
     for name, (url, digest) in MODELS.items():
         path = directory / Path(name).name

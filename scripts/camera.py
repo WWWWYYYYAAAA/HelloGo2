@@ -1,4 +1,4 @@
-"""显示 Go2 前置摄像头。运行 python camera.py eth0，按 Q 或 Esc 退出。"""
+"""显示 Go2 前置摄像头。运行 python3 scripts/camera.py eth0，按 Q 或 Esc 退出。"""
 
 import argparse
 import time

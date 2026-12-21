@@ -47,9 +47,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
-        if url.path == "/":
+        if url.path in ("/", "/guide"):
             content = self.server.page
             mime = "text/html"
+        elif url.path == "/api/guide":
+            inputs, status, _, interface = self.server.latest
+            data = dict(interface=interface, status=status, program=self.server.program,
+                        dance=self.server.dance, sport=None)
+            if time.monotonic() - inputs.sport_stamp <= 0.5:
+                data["sport"] = dict(error=inputs.error)
+            content = json.dumps(data).encode()
+            mime = "application/json"
         elif url.path == "/api/state":
             after = parse_qs(url.query).get("after", [""])[0]
             data = telemetry(*self.server.latest, after=after)
@@ -72,9 +80,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def serve(host, port, interface, initial):
+def serve(host, port, interface, initial, program="monitor", dance=False):
     with ThreadingHTTPServer((host, port), Handler) as server:
         server.page = HTML.read_bytes()
+        server.program = program
+        server.dance = dance
         server.latest = (initial, "等待数据", "只读", interface)
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()

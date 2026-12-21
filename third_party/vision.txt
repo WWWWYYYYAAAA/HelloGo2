@@ -1,0 +1,6 @@
+numpy>=1.24,<2
+opencv-contrib-python==4.11.0.86
+importlib-resources>=5; python_version < "3.9"
+mediapipe==0.10.32; platform_machine == "x86_64"
+mediapipe==0.10.18; platform_machine == "aarch64" and python_version >= "3.9"
+mediapipe>=0.10,<0.10.15; platform_machine == "aarch64" and python_version < "3.9"

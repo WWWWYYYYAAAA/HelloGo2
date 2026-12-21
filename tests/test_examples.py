@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 try:
-    import camera
-    import controller
+    from scripts import camera
+    from scripts import controller
 except ImportError:
     camera = controller = None
 

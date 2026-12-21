@@ -1,4 +1,4 @@
-"""打印官方手柄按键。运行 python controller.py eth0，按 Ctrl+C 退出。"""
+"""打印手柄按键。运行 python3 scripts/controller.py eth0，按 Ctrl+C 退出。"""
 
 import argparse
 import time

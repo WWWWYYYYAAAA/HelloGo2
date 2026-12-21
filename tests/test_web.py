@@ -3,9 +3,9 @@ import unittest
 from dataclasses import replace
 from math import nan
 
-from hellogo2.control import Inputs, Pad
-from hellogo2.dashboard import telemetry
-from hellogo2.vision import Scene
+from source.hellogo2.control import Inputs, Pad
+from source.hellogo2.dashboard import telemetry
+from source.hellogo2.vision import Scene
 
 
 class StatusTests(unittest.TestCase):

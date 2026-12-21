@@ -75,7 +75,9 @@ def run(args):
         sensors.subscribe(stack)
         web = None
         if args.web:
-            web = stack.enter_context(serve(args.host, args.port, args.interface, sensors.snapshot(None)))
+            program = "monitor" if args.monitor else "drive" if args.drive else "main"
+            web = stack.enter_context(serve(args.host, args.port, args.interface,
+                                            sensors.snapshot(None), program, args.dance))
         camera = stack.enter_context(Camera(args.models, args.web)) if args.vision else None
         if not args.monitor:
             play = audio_player(args.audio, stack) if args.audio else None
@@ -122,7 +124,7 @@ def start(*, monitor=False, drive=False, web=False):
     parser.add_argument("--web", action="store_true", default=web, help="开启只读网页")
     parser.add_argument("--host", default="127.0.0.1", help="网页监听地址，默认只允许本机访问")
     parser.add_argument("--port", type=int, default=8080)
-    parser.add_argument("--models", type=Path, default=Path("models"))
+    parser.add_argument("--models", type=Path, default=Path(__file__).resolve().parents[2] / "models")
     if monitor:
         parser.add_argument("--vision", action="store_true", help="同时检查视觉")
     elif not drive:
@@ -134,7 +136,7 @@ def start(*, monitor=False, drive=False, web=False):
     args.vision = args.vision or args.web
     if args.vision and any(not (args.models / name).is_file()
                            for name in ("gesture_recognizer.task", "yolov8n.onnx")):
-        parser.error("缺少视觉模型，请先运行 python download_models.py")
+        parser.error("缺少视觉模型，请先运行 python3 scripts/download_models.py")
     try:
         run(args)
     except (ImportError, OSError, RuntimeError, ValueError) as exc:

@@ -6,9 +6,9 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
-from hellogo2.control import Controller, Inputs, L1, MAX_SPEED, Pad, ZERO, load_route
-from hellogo2.robot import Sensors, SportSession
-from hellogo2.vision import Scene, classify
+from source.hellogo2.control import Controller, Inputs, L1, MAX_SPEED, Pad, ZERO, load_route
+from source.hellogo2.robot import Sensors, SportSession
+from source.hellogo2.vision import Scene, classify
 
 
 class ControlTests(unittest.TestCase):

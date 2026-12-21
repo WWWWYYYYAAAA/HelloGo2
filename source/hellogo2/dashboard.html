@@ -9,13 +9,12 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
 .wrap{width:min(1140px,92%);margin:auto}
-.row,header,.brand,.spread,.pair,.info,.reading,.tag{display:flex;align-items:center}
+.row,header,.spread,.pair,.info,.reading,.tag{display:flex;align-items:center}
 .spread,header,.reading,.info{justify-content:space-between}
 nav{background:#fff;border-bottom:1px solid var(--line)}
 nav .wrap{height:68px}
-.brand{font-size:22px;letter-spacing:-.8px;font-weight:700;gap:10px}
+.brand{font-size:22px;letter-spacing:-.8px;font-weight:700}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.logo{color:white;background:var(--blue);border-radius:11px;width:36px;height:36px;padding:5px;stroke-width:2.2}
 .tag{font-size:13px;gap:7px;color:var(--muted);white-space:nowrap}
 .dot{background:#ff9500;width:8px;height:8px;border-radius:50%;display:inline-block}
 .ok .dot{background:#24c85b}
@@ -63,15 +62,86 @@ aside{display:grid;gap:20px}
 footer{padding:19px 2px 30px;color:var(--muted);font-size:12px}
 [hidden]{display:none!important}
 @media(max-width:880px){main{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}#screen{aspect-ratio:16/10;flex:none;min-height:0}}
-@media(max-width:670px){.wrap{width:92%}nav .wrap{height:58px}.brand{font-size:19px}.logo{width:32px;height:32px}#clock{display:none}
+@media(max-width:670px){.wrap{width:92%}nav .wrap{height:58px}.brand{font-size:19px}#clock{display:none}
 header{padding:22px 2px 16px;align-items:start;flex-direction:column;gap:6px}h1{font-size:26px}#status{text-align:left;font-size:13px}
 main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-radius:19px}.camera{padding:16px}h2{font-size:17px}.info b{font-size:16px}.info div+div{padding-left:5%}#screen{margin:15px 0}#fps,button{bottom:9px}#fps{left:9px}button{right:9px}}
+.tabs{display:flex;gap:4px;background:#f1f1f4;border-radius:12px;padding:4px}
+.tabs a{padding:7px 20px;color:#515158;font-size:14px;text-decoration:none;border-radius:9px}
+.tabs a[aria-current]{color:#0069e2;font-weight:600;background:white;box-shadow:0 1px 5px #0001}
+.guide-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;line-height:1.65}
+.guide-grid article{min-width:0}
+.guide-grid p{color:#595960;margin-top:6px}
+.guide-grid h2{margin-bottom:14px}
+#guide h1{white-space:nowrap}
+#guide header{flex-wrap:wrap}
+#guide .mode-note{background:#e8f2ff;color:#005bc4;font-weight:500;padding:12px 18px;border-radius:14px;margin-bottom:18px}
+#guide ol{list-style:none;counter-reset:step;margin:0;padding:0}
+#guide li{position:relative;counter-increment:step;padding-left:40px;margin-top:17px}
+#guide li:before{content:counter(step);position:absolute;left:0;background:var(--blue);color:white;font-weight:600;border-radius:50%;width:27px;line-height:27px;text-align:center}
+#guide .warning{border-top:1px solid var(--line);margin-top:20px;padding-top:15px}
+#guide .warning strong{color:#b95100}
+#guide .reading{margin-top:12px;padding-top:12px}
+#guide .reading span{color:#006ae3;font-weight:600;text-align:right}
+#guide code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
+#guide .commands{grid-column:1/-1}
+#guide .commands div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#guide .commands span{background:var(--bg);border-radius:12px;padding:13px 16px}
+#guide b{display:block;margin-bottom:5px}
+@media(max-width:760px){
+ .guide-grid,#guide .commands div{grid-template-columns:1fr;gap:14px}
+ nav .wrap{height:auto;display:grid;grid-template-columns:1fr auto;gap:10px;padding:13px 0}
+ .tabs{grid-row:2;grid-column:1/-1}.tabs a{flex:1;text-align:center;padding:8px}
+}
 </style>
 <nav><div class="wrap spread">
- <div class="brand"><svg class="logo" viewBox="0 0 28 28"><path d="M3 9l3 3h13l2-5h4v5h-4M6 12l3 5-4 6m5-11 3 5-3 6m7-11-2 5 4 6m2-11-2 5 5 6"/></svg>HelloGo2</div>
+ <div class="brand">HelloGo2</div>
+ <div class="tabs"><a href="/">实时监控</a><a href="/guide">交互指南</a></div>
  <div class="row"><div id="link" class="tag"><i class="dot"></i><span id="connection">连接中</span></div><time id="clock">--:--:--</time></div>
 </div></nav>
 <div class="wrap">
+<section id="guide" hidden>
+ <header><h1>交互指南</h1><span class="muted" id="guideStatus">等待设备数据</span></header>
+ <p class="mode-note" id="program">正在检查当前运行模式</p>
+ <div class="guide-grid">
+  <article>
+   <h2>让 Go2 和你打招呼</h2>
+   <ol>
+    <li><strong>先请老师准备场地</strong><p>让 Go2 在空旷处站稳。由老师操作手柄，确认可以独立停止机器人，再启动手势互动程序。</p></li>
+    <li><strong>单独按住 L1 一秒</strong><p>先松开所有按键，让两个摇杆回到中心。看到“原厂手动”后按住 L1，互动期间保持按住，别碰其他键或摇杆。</p></li>
+    <li><strong>面向相机，张开一只手</strong><p>一次一人，在老师划定的位置举手。监控页显示“有人靠近”后，让手掌留在画面中的蓝框内，保持约半秒。</p></li>
+    <li><strong>看回应，再放下手</strong><p>等 Go2 完成动作，放下手让识别结果回到“无”，再做下一次手势。</p></li>
+   </ol>
+   <p class="warning"><strong>结束互动</strong>　让摇杆回中，再松开 L1 请求停车。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。</p>
+  </article>
+  <div class="guide-grid" style="grid-template-columns:1fr">
+   <article>
+    <h2>手势与动作</h2>
+    <div class="reading">单手张开，掌心向前<span>打招呼</span></div>
+    <div class="reading">双手拇指和食指围成心形<span>比心</span></div>
+    <div class="reading">单手比 V<span>舞蹈一</span></div>
+    <div class="reading">双手食指同时向上<span>舞蹈二</span></div>
+    <p id="danceNote">舞蹈默认关闭。</p>
+   </article>
+   <article>
+    <h2>用手柄驾驶</h2>
+    <p>启动驾驶程序，按上面的方式接管。显示“SDK 手动”后，保持按住 L1，轻推摇杆。</p>
+    <div class="reading">左摇杆<span>前进、后退、左右平移</span></div>
+    <div class="reading">右摇杆左右推<span>向左、向右转</span></div>
+    <p class="warning">若测距或手柄数据异常，先回中、松开 L1，让老师检查实时监控，再重新接管。</p>
+   </article>
+  </div>
+  <article class="commands">
+   <h2>老师如何启动</h2>
+   <div>
+    <span><b>只看画面和识别结果</b><code>python3 scripts/web.py eth0</code></span>
+    <span><b>手势互动</b><code>python3 scripts/main.py eth0 --web</code></span>
+    <span><b>低速驾驶</b><code>python3 scripts/drive.py eth0 --web</code></span>
+   </div>
+   <p>在仓库根目录选择一条命令运行。将 eth0 换成实际网卡名。切换程序前先停车并交还手柄，再在终端按 Ctrl+C 退出。</p>
+  </article>
+ </div>
+</section>
+<section id="monitor">
 <header><h1>实时监控</h1><p id="status">等待设备数据</p></header>
 <main>
  <article class="camera">
@@ -96,7 +166,7 @@ main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-
    <div class="reading"><small>程序指令</small><span id="command">—</span></div>
   </article>
   <article>
-   <div class="spread"><h2><svg viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 5l1 6q0 5-4 2l-3-3H9l-3 3q-4 3-4-2l1-6q1-5 5-5Z"/><path d="M6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg>官方手柄</h2><span id="pad" class="tag"><i class="dot"></i><span id="padState">等待数据</span></span></div>
+   <div class="spread"><h2><svg viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 5l1 6q0 5-4 2l-3-3H9l-3 3q-4 3-4-2l1-6q1-5 5-5Z"/><path d="M6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg>手柄</h2><span id="pad" class="tag"><i class="dot"></i><span id="padState">等待数据</span></span></div>
    <div class="pair">
     <div><div class="stick"><i id="left" hidden></i></div>左摇杆<small id="xy0">—</small></div>
     <div><div class="stick"><i id="right" hidden></i></div>右摇杆<small id="xy2">—</small></div>
@@ -105,6 +175,7 @@ main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-
   </article>
  </aside>
 </main>
+</section>
 <footer class="spread"><span id="network">Go2</span><span>只读看板</span></footer>
 </div>
 <script>
@@ -112,6 +183,11 @@ const $ = id => document.getElementById(id);
 const put = (id,value) => { $(id).textContent = value ?? '—' };
 const fixed = n => Number.isFinite(n) ? n.toFixed(2) : '—';
 const gestures = {palm:'张掌',heart:'比心',victory:'胜利',double_index:'双食指', '':'无'};
+const guide=location.pathname==='/guide';
+$('guide').hidden=!guide;
+$('monitor').hidden=guide;
+document.querySelector('.tabs a[href="'+location.pathname+'"]').setAttribute('aria-current','page');
+if(guide) document.title='HelloGo2 · 交互指南';
 let stamp = '';
 function fit(){
  const img=$('image'), screen=$('screen');
@@ -151,8 +227,19 @@ function update(d){
  const s=d.sport,p=d.pad;
  $('link').classList.toggle('ok',s?.error===0);
  put('connection',!s?'Go2 未连接':s.error?'故障 '+s.error:'Go2 在线');
- put('mode',s?'模式 '+s.mode:'等待数据');
  put('network',d.interface?'Go2  /  '+d.interface:'Go2');
+ if(guide){
+  const notes={
+   monitor:'当前为只读监测。你可以观察识别结果，Go2 不会根据手势做动作。',
+   main:'当前为手势互动。请由老师使用手柄接管，网页只显示信息。',
+   drive:'当前为低速驾驶。由手柄控制移动，手势不会触发动作。'
+  };
+  put('guideStatus',d.status);
+  put('program',notes[d.program] || '未连接到服务，请先检查终端中的程序。');
+  put('danceNote',d.dance?'舞蹈已开启，请让老师确认周围空间充足。':'舞蹈已关闭。只有老师在互动命令后加上 --dance 才会启用。');
+  return;
+ }
+ put('mode',s?'模式 '+s.mode:'等待数据');
  put('status',d.status);put('command',d.command);
  put('distance',fixed(d.distance));put('height',fixed(s?.height));
  put('speed',fixed(s && s.velocity.slice(0,2).every(Number.isFinite)?Math.hypot(...s.velocity.slice(0,2)):null));
@@ -171,11 +258,11 @@ function update(d){
 async function poll(){
  const abort=new AbortController(), timer=setTimeout(()=>abort.abort(),1300);
  try{
-  const r=await fetch('/api/state?after='+stamp,{signal:abort.signal,cache:'no-store'});
+  const r=await fetch(guide?'/api/guide':'/api/state?after='+stamp,{signal:abort.signal,cache:'no-store'});
   if(!r.ok)throw Error();
   update(await r.json());
  }catch{update({status:'连接中断，正在重试'})}
- finally{clearTimeout(timer);setTimeout(poll,document.hidden?800:80)}
+ finally{clearTimeout(timer);setTimeout(poll,guide||document.hidden?800:80)}
 }
 setInterval(()=>put('clock',new Date().toLocaleTimeString('zh-CN',{hour12:false})),500);
 poll();

@@ -1,8 +1,10 @@
 """本机 DDS 集成测试。只用 lo 和独立域 87，无需 Go2。"""
 
 import json
+import sys
 import time
 from contextlib import ExitStack
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -13,6 +15,7 @@ from unitree_sdk2py.idl.default import (
 from unitree_sdk2py.idl.unitree_api.msg.dds_ import Request_, Response_, ResponseHeader_, ResponseStatus_
 from unitree_sdk2py.idl.unitree_go.msg.dds_ import WirelessController_
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 from hellogo2.robot import Sensors, SportSession, connect_sport
 from hellogo2.vision import decode
 
