@@ -2,6 +2,25 @@
 
 音响可以接在运行 HelloGo2 的本机，也可以接在 Go2 的 PC2 上。播放端使用同一个 DDS 服务合成语音、播放 WAV 和调音量。音响服务无需 ROS，不发送运动指令。
 
+## Go2 机身扬声器实验
+
+[独立试音工具](builtin_speaker.py)参考 [WebRTC 驱动](https://github.com/legion1581/unitree_webrtc_connect) 的 [AudioHub 协议](https://legion1581.github.io/unitree_webrtc_sdk/go2/audio-hub/)，用 Unitree SDK2 在 DDS 域 0 直接访问机身 `audiohub`。无需启动外接音响服务或占用 WebRTC 连接。请在只连接一台 Go2 的网络上使用。
+
+先按[基础安装说明](../third_party/README.md)准备发送端。在仓库根目录运行，替换为本机连接 Go2 的网卡。省略 `--say` 时只读机身音量、播放模式、音频数量和播放器状态。
+
+```bash
+source third_party/env.sh
+python3 -m tools.builtin_speaker eth0
+```
+
+试播需要发送端已有 `alsa-utils`、`sherpa-onnx==1.12.40` 和英文语音模型（`bash tools/download_voice.sh en`）。下面的命令会让机身播放一句英文，使用前先确认周围可以外放。
+
+```bash
+python3 -m tools.builtin_speaker eth0 --say "Hello, I am Go Two."
+```
+
+发送端把 10 秒以内的短句合成为 WAV，振幅降至八分之一，然后进入临时扩音模式，分块发送并退出。程序不修改机身音量，不向音频列表添加文件。控制台提示发送成功仅表示设备返回成功，实际声音需现场确认。这个实验入口与下方的 MCP01 服务独立，现有手势和网页不会自动切换到机身扬声器。
+
 ## 音响和控制程序在同一台电脑
 
 已安装并启动音响服务时，直接运行原来的 `python3 scripts/main.py eth0` 即可。把 `eth0` 换成连接 Go2 的网卡名。若手动启动服务，在本机另一个终端执行下列命令。MCP01 使用默认输出，桌面音响可加 `--sink @DEFAULT_SINK@`。
