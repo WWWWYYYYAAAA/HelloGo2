@@ -1,0 +1,171 @@
+// 本地语言表。每行依次为简体中文、繁體中文、English。
+const locales = ['zh-CN', 'zh-TW', 'en'];
+const labels = {
+ language: ['切换语言','切換語言','Language'],
+ monitor: ['实时监控','即時監控','Live view'],
+ guide: ['交互指南','互動指南','How to interact'],
+ connecting: ['连接中','連線中','Connecting'],
+ waiting: ['等待数据','等待資料','Waiting for data'],
+ waitingDevice: ['等待设备数据','等待裝置資料','Waiting for device data'],
+ checkingMode: ['正在检查当前运行模式','正在檢查目前的執行模式','Checking the current mode'],
+ online: ['Go2 在线','Go2 已連線','Go2 online'],
+ offline: ['Go2 未连接','Go2 未連線','Go2 offline'],
+ error: ['故障','錯誤','Error'],
+ lost: ['连接中断，正在重试','連線中斷，正在重試','Connection lost. Reconnecting…'],
+ camera: ['前置相机','前置相機','Front camera'],
+ vision: ['相机与行人检测','相機與行人偵測','Camera and person detection'],
+ cameraLive: ['相机在线','相機已連線','Camera live'],
+ cameraOffline: ['暂无画面','暫無畫面','No video'],
+ cameraWaiting: ['等待相机画面','等待相機畫面','Waiting for video'],
+ imageAlt: ['Go2 前置相机实时画面','Go2 前置相機即時畫面','Live video from the Go2 front camera'],
+ fullscreen: ['切换全屏','切換全螢幕','Toggle full screen'],
+ count: ['检测人数','偵測人數','People detected'],
+ proximity: ['行人判定','行人判定','Proximity'],
+ gesture: ['识别手势','辨識手勢','Gesture'],
+ inference: ['推理耗时','推論耗時','Inference time'],
+ person: ['行人','行人','Person'],
+ near: ['有人靠近','有人靠近','Person nearby'],
+ clear: ['无人靠近','無人靠近','No one nearby'],
+ palm: ['张掌','張掌','Open palm'],
+ heart: ['比心','比心','Heart'],
+ victory: ['胜利','勝利','V sign'],
+ double_index: ['双食指','雙食指','Two index fingers'],
+ none: ['无','無','None'],
+ robot: ['机器人状态','機器人狀態','Robot status'],
+ mode: ['模式','模式','Mode'],
+ distance: ['前方距离','前方距離','Distance ahead'],
+ height: ['机身高度','機身高度','Body height'],
+ speed: ['平移速度','平移速度','Travel speed'],
+ yaw: ['转向速度','轉向速度','Turn rate'],
+ command: ['程序指令','程式指令','Last command'],
+ controller: ['手柄','手把','Controller'],
+ connected: ['已连接','已連線','Connected'],
+ disconnected: ['未连接','未連線','Disconnected'],
+ left: ['左摇杆','左搖桿','Left stick'],
+ right: ['右摇杆','右搖桿','Right stick'],
+ keys: ['当前按键','目前按鍵','Buttons pressed'],
+ unpressed: ['未按下','未按下','None'],
+ readOnly: ['只读看板','唯讀儀表板','Read-only dashboard'],
+
+ greeting: ['让 Go2 和你打招呼','讓 Go2 和你打招呼','Get Go2 to say hello'],
+ prepare: ['先请老师准备场地','先請老師準備場地','Ask your teacher to prepare the space'],
+ prepareText: [
+  '让 Go2 在空旷处站稳。由老师操作手柄，确认可以独立停止机器人，再启动手势互动程序。',
+  '讓 Go2 在空曠處站穩。由老師操作手把，確認能獨立停止機器人，再啟動手勢互動程式。',
+  'Have Go2 stand still in an open area. Your teacher should hold the controller and check that they can stop Go2 independently before starting gesture mode.'
+ ],
+ hold: ['单独按住 L1 一秒','單獨按住 L1 一秒','Hold only L1 for one second'],
+ holdText: [
+  '先松开所有按键，让两个摇杆回到中心。看到“原厂手动”后按住 L1，互动期间保持按住，别碰其他键或摇杆。',
+  '先放開所有按鍵，讓兩支搖桿回到中央。看到「原廠手動」後按住 L1，互動期間保持按住，別碰其他按鍵或搖桿。',
+  'Release all buttons and center both sticks. When you see “Manual control”, press and hold L1. Keep holding it throughout the interaction and leave the sticks and other buttons alone.'
+ ],
+ face: ['面向相机，张开一只手','面向相機，張開一隻手','Face the camera and open one hand'],
+ faceText: [
+  '一次一人，在老师划定的位置举手。监控页显示“有人靠近”后，让手掌留在画面中的蓝框内，保持约半秒。',
+  '一次一人，在老師指定的位置舉手。監控頁顯示「有人靠近」後，讓手掌留在畫面中的藍框內，保持約半秒。',
+  'Take turns standing where your teacher indicates. When the live view says “Person nearby”, hold your open palm inside the blue box for about half a second.'
+ ],
+ response: ['看回应，再放下手','看回應，再放下手','Wait for Go2 to respond'],
+ responseText: [
+  '等 Go2 完成动作，放下手让识别结果回到“无”，再做下一次手势。',
+  '等 Go2 完成動作，放下手讓辨識結果回到「無」，再做下一個手勢。',
+  'Let Go2 finish the action. Then lower your hand and wait until the gesture reads “None” before trying another one.'
+ ],
+ finish: ['结束互动','結束互動','Ending the interaction'],
+ finishText: [
+  '让摇杆回中，再松开 L1 请求停车。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。',
+  '讓搖桿回到中央，再放開 L1 要求停止。確認動作結束且控制權已交回手把後再靠近。關閉網頁不會停止機器人。',
+  'Center both sticks, then release L1 to request a stop. Wait until the action ends and the controller has control again before approaching. Closing this page will not stop the robot.'
+ ],
+ gestures: ['手势与动作','手勢與動作','Gestures and actions'],
+ openPalm: ['单手张开，掌心向前','單手張開，掌心向前','Show one open palm'],
+ hello: ['打招呼','打招呼','Say hello'],
+ makeHeart: ['双手拇指和食指围成心形','雙手拇指和食指圍成心形','Make a heart with your thumbs and index fingers'],
+ makeV: ['单手比 V','單手比 V','Make a V sign with one hand'],
+ pointUp: ['双手食指同时向上','雙手食指同時向上','Point both index fingers up'],
+ dance1: ['舞蹈一','舞蹈一','Dance 1'],
+ dance2: ['舞蹈二','舞蹈二','Dance 2'],
+ danceOn: ['舞蹈已开启，请让老师确认周围空间充足。','舞蹈已開啟，請讓老師確認周圍空間充足。','Dancing is enabled. Ask your teacher to check that there is enough room.'],
+ danceOff: ['舞蹈已关闭。只有老师在互动命令后加上 --dance 才会启用。','舞蹈已關閉。只有老師在互動指令後加上 --dance 才會啟用。','Dancing is off. Teachers can enable it by adding --dance to the gesture mode command.'],
+ driving: ['用手柄驾驶','用手把駕駛','Drive with the controller'],
+ drivingText: [
+  '启动驾驶程序，按上面的方式接管。显示“SDK 手动”后，保持按住 L1，轻推摇杆。',
+  '啟動駕駛程式，按照上方步驟接管。顯示「SDK 手動」後，保持按住 L1，輕推搖桿。',
+  'Start the driving program and take control as described above. When you see “SDK manual”, keep holding L1 and gently move the sticks.'
+ ],
+ directions: ['前进、后退、左右平移','前進、後退、左右平移','Move forward, back or sideways'],
+ rightPush: ['右摇杆左右推','右搖桿左右推','Move the right stick sideways'],
+ turns: ['向左、向右转','向左、向右轉','Turn left or right'],
+ driveWarning: [
+  '若测距或手柄数据异常，先回中、松开 L1，让老师检查实时监控，再重新接管。',
+  '若測距或手把資料異常，先讓搖桿回到中央、放開 L1，請老師檢查即時監控，再重新接管。',
+  'If range or controller data looks wrong, center the sticks and release L1. Ask your teacher to check the live view before taking control again.'
+ ],
+ teachers: ['老师如何启动','老師如何啟動','For teachers'],
+ observe: ['只看画面和识别结果','只看畫面和辨識結果','View video and detections'],
+ interact: ['手势互动','手勢互動','Gesture mode'],
+ drive: ['低速驾驶','低速駕駛','Low-speed driving'],
+ visionTest: ['仅测试相机和 YOLO','僅測試相機與 YOLO','Camera and YOLO test'],
+ commandsText: [
+  '在仓库根目录选择一条命令运行。将 eth0 换成实际网卡名。切换程序前先停车并交还手柄，再在终端按 Ctrl+C 退出。',
+  '在專案根目錄選擇一條指令執行。將 eth0 換成實際網路介面名稱。切換程式前先停車並交還手把，再於終端機按 Ctrl+C 結束。',
+  'Run one command from the project root. Replace eth0 with your network interface. Before switching programs, stop Go2, return control to the controller and press Ctrl+C in the terminal.'
+ ],
+ program_monitor: [
+  '当前为只读监测。你可以观察识别结果，Go2 不会根据手势做动作。',
+  '目前為唯讀監測。你可以查看辨識結果，Go2 不會根據手勢做動作。',
+  'Monitoring only. You can see detections, but Go2 will not respond to gestures.'
+ ],
+ program_main: ['当前为手势互动。请由老师使用手柄接管，网页只显示信息。','目前為手勢互動。請由老師使用手把接管，網頁只顯示資訊。','Gesture mode. Your teacher operates the controller. This page is read-only.'],
+ program_drive: ['当前为低速驾驶。由手柄控制移动，手势不会触发动作。','目前為低速駕駛。由手把控制移動，手勢不會觸發動作。','Low-speed driving. Use the controller to move. Gestures will not trigger actions.'],
+ program_vision: ['当前仅测试相机和 YOLO 行人检测，不读取手柄或控制机器人。','目前僅測試相機與 YOLO 行人偵測，不讀取手把或控制機器人。','Camera and YOLO test. This program only detects people. It neither reads the controller nor commands Go2.'],
+ noService: ['未连接到服务，请先检查终端中的程序。','未連線到服務，請先檢查終端機中的程式。','Service unavailable. Check the program in the terminal.']
+};
+
+// 只在网页翻译服务端消息，SDK 方法名、数值和按键名保持原样。
+const messages = {
+ '等待数据':['等待資料','Waiting for data'],
+ '只读':['唯讀','Read only'],
+ '只读监测':['唯讀監測','Monitoring only'],
+ '原厂手柄':['原廠手把','Native controller'],
+ '等待手柄':['等待手把','Waiting for controller'],
+ '摇杆数据异常':['搖桿資料異常','Invalid stick data'],
+ '测距缺失或无效':['測距缺失或無效','Range data missing or invalid'],
+ '前方距离不足或无效':['前方距離不足或無效','Too close ahead or invalid distance'],
+ '等待实时画面':['等待即時畫面','Waiting for live video'],
+ '已请求停车，请回中摇杆以交还手柄':['已要求停止，請讓搖桿回到中央以交還手把','Stop requested. Center both sticks to return control.'],
+ '控制循环超时':['控制迴圈逾時','Control loop timed out'],
+ '原厂手动，单独长按 L1 接管':['原廠手動，單獨長按 L1 接管','Manual control. Hold only L1 to take over.'],
+ '已交还手柄，等待动作冷却':['已交還手把，等待動作冷卻','Control returned. Waiting for the cooldown.'],
+ '请松开所有按键并回中':['請放開所有按鍵並讓搖桿回到中央','Release all buttons and center both sticks'],
+ '确认 L1 长按':['確認 L1 長按','Keep holding L1'],
+ '按键已变化，请重新回中':['按鍵已變更，請讓搖桿回到中央','Button input changed. Center both sticks again.'],
+ '等待接管后的手柄数据':['等待接管後的手把資料','Waiting for controller data after takeover'],
+ 'SDK 手动':['SDK 手動','SDK manual'],
+ '等待动作完成':['等待動作完成','Waiting for the action to finish'],
+ '等待行人离开':['等待行人離開','Waiting for the area to clear'],
+ '行人靠近，等待手势':['行人靠近，等待手勢','Person nearby. Waiting for a gesture.'],
+ '已识别舞蹈手势，舞蹈未启用':['已辨識舞蹈手勢，舞蹈未啟用','Dance gesture detected. Dancing is off.'],
+ '数据正常':['資料正常','Data live'],
+ '图像解码失败':['影像解碼失敗','Image decoding failed'],
+ '相机图像解码失败':['相機影像解碼失敗','Camera image decoding failed'],
+ '网页视频编码失败':['網頁影片編碼失敗','Video encoding failed']
+};
+
+function translateMessage(text, index) {
+ if(!text || index===0) return text;
+ const translated=messages[text];
+ if(translated) return translated[index-1];
+ const en=index===2;
+ if(text.startsWith('轨迹 ')) return (en?'Route ':'軌跡 ')+text.slice(3);
+ if(text.startsWith('运动状态缺失或异常 ')){
+  return (en?'Motion data missing or invalid ':'運動狀態缺失或異常 ')+text.slice(text.indexOf('('));
+ }
+ const retry=text.match(/^相机暂不可用 \(([^)]+)\)，正在重试$/);
+ if(retry) return en?'Camera unavailable ('+retry[1]+'). Retrying…':'相機暫時無法使用 ('+retry[1]+')，正在重試';
+ if(text.startsWith('视觉异常 ')){
+  return (en?'Vision error · ':'視覺異常 · ')+translateMessage(text.slice(5),index);
+ }
+ return text;
+}

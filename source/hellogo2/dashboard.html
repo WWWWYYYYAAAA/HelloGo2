@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-view="dashboard">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HelloGo2 · 实时监控</title>
@@ -81,10 +81,10 @@ main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-
 #guide .warning{border-top:1px solid var(--line);margin-top:20px;padding-top:15px}
 #guide .warning strong{color:#b95100}
 #guide .reading{margin-top:12px;padding-top:12px}
-#guide .reading span{color:#006ae3;font-weight:600;text-align:right}
+#guide .reading span:last-child{color:#006ae3;font-weight:600;text-align:right}
 #guide code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
 #guide .commands{grid-column:1/-1}
-#guide .commands div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#guide .commands div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #guide .commands span{background:var(--bg);border-radius:12px;padding:13px 16px}
 #guide b{display:block;margin-bottom:5px}
 @media(max-width:760px){
@@ -92,102 +92,162 @@ main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-
  nav .wrap{height:auto;display:grid;grid-template-columns:1fr auto;gap:10px;padding:13px 0}
  .tabs{grid-row:2;grid-column:1/-1}.tabs a{flex:1;text-align:center;padding:8px}
 }
+
+#language{margin-left:16px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink);background:#f1f1f4;border:1px solid transparent;border-radius:9px;padding:7px 8px}
+#language:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#guideStatus,#status{overflow-wrap:anywhere;min-width:0}
+#guide .reading span:last-child{flex-shrink:0;max-width:48%}
+#guide .warning strong{margin-right:.5em}
+html[data-view="vision"] main{display:block}
+html[data-view="vision"] aside{display:none}
+html[data-view="vision"] #screen{flex:none;height:clamp(230px,57vh,700px);min-height:0}
+html[lang="en"] .info b{font-size:16px}
+@media(max-width:960px){#clock{display:none}}
+@media(max-width:670px){
+ #language{margin-left:9px;font-size:13px;padding:7px 4px}
+ #link{font-size:12px;gap:5px}
+ #guide h1{white-space:normal}
+ .info div+div{padding-left:3%}
+ html[lang="en"] .info b{font-size:14px}
+ html[data-view="vision"] #screen{height:auto;aspect-ratio:4/3}
+}
+@media(max-width:370px){#link span{display:none}.tabs a{font-size:13px;padding:7px 3px}}
 </style>
 <nav><div class="wrap spread">
  <div class="brand">HelloGo2</div>
- <div class="tabs"><a href="/">实时监控</a><a href="/guide">交互指南</a></div>
- <div class="row"><div id="link" class="tag"><i class="dot"></i><span id="connection">连接中</span></div><time id="clock">--:--:--</time></div>
+ <div class="tabs"><a href="/" data-i18n="monitor">实时监控</a><a href="/guide" data-i18n="guide">交互指南</a></div>
+ <div class="row"><div id="link" class="tag"><i class="dot"></i><span id="connection" data-i18n="connecting">连接中</span></div><time id="clock">--:--:--</time>
+ <select id="language" aria-label="切换语言">
+  <option value="zh-CN" lang="zh-CN">简体中文</option>
+  <option value="zh-TW" lang="zh-TW">繁體中文</option>
+  <option value="en" lang="en">English</option>
+ </select></div>
 </div></nav>
 <div class="wrap">
 <section id="guide" hidden>
- <header><h1>交互指南</h1><span class="muted" id="guideStatus">等待设备数据</span></header>
- <p class="mode-note" id="program">正在检查当前运行模式</p>
+ <header><h1 data-i18n="guide">交互指南</h1><span class="muted" id="guideStatus" data-i18n="waitingDevice">等待设备数据</span></header>
+ <p class="mode-note" id="program" data-i18n="checkingMode">正在检查当前运行模式</p>
  <div class="guide-grid">
   <article>
-   <h2>让 Go2 和你打招呼</h2>
+   <h2><span data-i18n="greeting">让 Go2 和你打招呼</span></h2>
    <ol>
-    <li><strong>先请老师准备场地</strong><p>让 Go2 在空旷处站稳。由老师操作手柄，确认可以独立停止机器人，再启动手势互动程序。</p></li>
-    <li><strong>单独按住 L1 一秒</strong><p>先松开所有按键，让两个摇杆回到中心。看到“原厂手动”后按住 L1，互动期间保持按住，别碰其他键或摇杆。</p></li>
-    <li><strong>面向相机，张开一只手</strong><p>一次一人，在老师划定的位置举手。监控页显示“有人靠近”后，让手掌留在画面中的蓝框内，保持约半秒。</p></li>
-    <li><strong>看回应，再放下手</strong><p>等 Go2 完成动作，放下手让识别结果回到“无”，再做下一次手势。</p></li>
+    <li><strong data-i18n="prepare">先请老师准备场地</strong><p data-i18n="prepareText">让 Go2 在空旷处站稳。由老师操作手柄，确认可以独立停止机器人，再启动手势互动程序。</p></li>
+    <li><strong data-i18n="hold">单独按住 L1 一秒</strong><p data-i18n="holdText">先松开所有按键，让两个摇杆回到中心。看到“原厂手动”后按住 L1，互动期间保持按住，别碰其他键或摇杆。</p></li>
+    <li><strong data-i18n="face">面向相机，张开一只手</strong><p data-i18n="faceText">一次一人，在老师划定的位置举手。监控页显示“有人靠近”后，让手掌留在画面中的蓝框内，保持约半秒。</p></li>
+    <li><strong data-i18n="response">看回应，再放下手</strong><p data-i18n="responseText">等 Go2 完成动作，放下手让识别结果回到“无”，再做下一次手势。</p></li>
    </ol>
-   <p class="warning"><strong>结束互动</strong>　让摇杆回中，再松开 L1 请求停车。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。</p>
+   <p class="warning"><strong data-i18n="finish">结束互动</strong> <span data-i18n="finishText">让摇杆回中，再松开 L1 请求停车。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。</span></p>
   </article>
   <div class="guide-grid" style="grid-template-columns:1fr">
    <article>
-    <h2>手势与动作</h2>
-    <div class="reading">单手张开，掌心向前<span>打招呼</span></div>
-    <div class="reading">双手拇指和食指围成心形<span>比心</span></div>
-    <div class="reading">单手比 V<span>舞蹈一</span></div>
-    <div class="reading">双手食指同时向上<span>舞蹈二</span></div>
-    <p id="danceNote">舞蹈默认关闭。</p>
+    <h2><span data-i18n="gestures">手势与动作</span></h2>
+    <div class="reading"><span data-i18n="openPalm">单手张开，掌心向前</span><span data-i18n="hello">打招呼</span></div>
+    <div class="reading"><span data-i18n="makeHeart">双手拇指和食指围成心形</span><span data-i18n="heart">比心</span></div>
+    <div class="reading"><span data-i18n="makeV">单手比 V</span><span data-i18n="dance1">舞蹈一</span></div>
+    <div class="reading"><span data-i18n="pointUp">双手食指同时向上</span><span data-i18n="dance2">舞蹈二</span></div>
+    <p id="danceNote" data-i18n="danceOff">舞蹈默认关闭。</p>
    </article>
    <article>
-    <h2>用手柄驾驶</h2>
-    <p>启动驾驶程序，按上面的方式接管。显示“SDK 手动”后，保持按住 L1，轻推摇杆。</p>
-    <div class="reading">左摇杆<span>前进、后退、左右平移</span></div>
-    <div class="reading">右摇杆左右推<span>向左、向右转</span></div>
-    <p class="warning">若测距或手柄数据异常，先回中、松开 L1，让老师检查实时监控，再重新接管。</p>
+    <h2><span data-i18n="driving">用手柄驾驶</span></h2>
+    <p data-i18n="drivingText">启动驾驶程序，按上面的方式接管。显示“SDK 手动”后，保持按住 L1，轻推摇杆。</p>
+    <div class="reading"><span data-i18n="left">左摇杆</span><span data-i18n="directions">前进、后退、左右平移</span></div>
+    <div class="reading"><span data-i18n="rightPush">右摇杆左右推</span><span data-i18n="turns">向左、向右转</span></div>
+    <p class="warning" data-i18n="driveWarning">若测距或手柄数据异常，先回中、松开 L1，让老师检查实时监控，再重新接管。</p>
    </article>
   </div>
   <article class="commands">
-   <h2>老师如何启动</h2>
+   <h2><span data-i18n="teachers">老师如何启动</span></h2>
    <div>
-    <span><b>只看画面和识别结果</b><code>python3 scripts/web.py eth0</code></span>
-    <span><b>手势互动</b><code>python3 scripts/main.py eth0 --web</code></span>
-    <span><b>低速驾驶</b><code>python3 scripts/drive.py eth0 --web</code></span>
+    <span><b data-i18n="observe">只看画面和识别结果</b><code>python3 scripts/web.py eth0</code></span>
+    <span><b data-i18n="visionTest">仅测试相机和 YOLO</b><code>python3 scripts/vision_web.py eth0</code></span>
+    <span><b data-i18n="interact">手势互动</b><code>python3 scripts/main.py eth0 --web</code></span>
+    <span><b data-i18n="drive">低速驾驶</b><code>python3 scripts/drive.py eth0 --web</code></span>
    </div>
-   <p>在仓库根目录选择一条命令运行。将 eth0 换成实际网卡名。切换程序前先停车并交还手柄，再在终端按 Ctrl+C 退出。</p>
+   <p data-i18n="commandsText">在仓库根目录选择一条命令运行。将 eth0 换成实际网卡名。切换程序前先停车并交还手柄，再在终端按 Ctrl+C 退出。</p>
   </article>
  </div>
 </section>
 <section id="monitor">
-<header><h1>实时监控</h1><p id="status">等待设备数据</p></header>
+<header><h1 data-i18n="monitor">实时监控</h1><p id="status" data-i18n="waitingDevice">等待设备数据</p></header>
 <main>
  <article class="camera">
-  <div class="spread"><h2><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg>前置相机</h2><span class="chip">YOLOv8n</span></div>
+  <div class="spread"><h2><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg><span data-i18n="camera">前置相机</span></h2><span class="chip">YOLOv8n</span></div>
   <div id="screen">
-   <div id="waiting"><svg viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4"/><circle cx="12" cy="12" r="4"/></svg>等待相机画面</div>
+   <div id="waiting"><svg viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4"/><circle cx="12" cy="12" r="4"/></svg><span data-i18n="cameraWaiting">等待相机画面</span></div>
    <div id="feed" hidden><div id="picture"><img id="image" alt="Go2 前置相机实时画面"><div id="boxes"></div></div></div>
    <span id="fps" hidden></span>
    <button id="expand" title="切换全屏" aria-label="切换全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
   </div>
-  <div class="info"><div><small>检测人数</small><b id="people">—</b></div><div><small>行人判定</small><b id="near">—</b></div><div><small>识别手势</small><b id="gesture">—</b></div></div>
+  <div class="info"><div><small data-i18n="count">检测人数</small><b id="people">—</b></div><div><small data-i18n="proximity">行人判定</small><b id="near">—</b></div><div><small id="resultLabel" data-i18n="gesture">识别手势</small><b id="gesture">—</b></div></div>
  </article>
  <aside>
   <article>
-   <div class="spread"><h2><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>机器人状态</h2><small id="mode">等待数据</small></div>
+   <div class="spread"><h2><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span data-i18n="robot">机器人状态</span></h2><small id="mode" data-i18n="waiting">等待数据</small></div>
    <div class="metrics">
-    <div><small>前方距离</small><b id="distance">—</b><span>m</span></div>
-    <div><small>机身高度</small><b id="height">—</b><span>m</span></div>
-    <div><small>平移速度</small><b id="speed">—</b><span>m/s</span></div>
-    <div><small>转向速度</small><b id="yaw">—</b><span>rad/s</span></div>
+    <div><small data-i18n="distance">前方距离</small><b id="distance">—</b><span>m</span></div>
+    <div><small data-i18n="height">机身高度</small><b id="height">—</b><span>m</span></div>
+    <div><small data-i18n="speed">平移速度</small><b id="speed">—</b><span>m/s</span></div>
+    <div><small data-i18n="yaw">转向速度</small><b id="yaw">—</b><span>rad/s</span></div>
    </div>
-   <div class="reading"><small>程序指令</small><span id="command">—</span></div>
+   <div class="reading"><small data-i18n="command">程序指令</small><span id="command">—</span></div>
   </article>
   <article>
-   <div class="spread"><h2><svg viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 5l1 6q0 5-4 2l-3-3H9l-3 3q-4 3-4-2l1-6q1-5 5-5Z"/><path d="M6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg>手柄</h2><span id="pad" class="tag"><i class="dot"></i><span id="padState">等待数据</span></span></div>
+   <div class="spread"><h2><svg viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 5l1 6q0 5-4 2l-3-3H9l-3 3q-4 3-4-2l1-6q1-5 5-5Z"/><path d="M6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg><span data-i18n="controller">手柄</span></h2><span id="pad" class="tag"><i class="dot"></i><span id="padState" data-i18n="waiting">等待数据</span></span></div>
    <div class="pair">
-    <div><div class="stick"><i id="left" hidden></i></div>左摇杆<small id="xy0">—</small></div>
-    <div><div class="stick"><i id="right" hidden></i></div>右摇杆<small id="xy2">—</small></div>
+    <div><div class="stick"><i id="left" hidden></i></div><span data-i18n="left">左摇杆</span><small id="xy0">—</small></div>
+    <div><div class="stick"><i id="right" hidden></i></div><span data-i18n="right">右摇杆</span><small id="xy2">—</small></div>
    </div>
-   <div class="reading"><small>当前按键</small><span id="keys">—</span></div>
+   <div class="reading"><small data-i18n="keys">当前按键</small><span id="keys">—</span></div>
   </article>
  </aside>
 </main>
 </section>
-<footer class="spread"><span id="network">Go2</span><span>只读看板</span></footer>
+<footer class="spread"><span id="network">Go2</span><span data-i18n="readOnly">只读看板</span></footer>
 </div>
+<script src="/languages.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const put = (id,value) => { $(id).textContent = value ?? '—' };
 const fixed = n => Number.isFinite(n) ? n.toFixed(2) : '—';
-const gestures = {palm:'张掌',heart:'比心',victory:'胜利',double_index:'双食指', '':'无'};
+const vision=document.documentElement.dataset.view==='vision';
+const languageKey='hellogo2-language';
+let localeIndex=0, latest;
+const t=key=>labels[key][localeIndex];
+const msg=value=>translateMessage(value,localeIndex);
+const tickClock=()=>put('clock',new Date().toLocaleTimeString(locales[localeIndex],{hourCycle:'h23'}));
 const guide=location.pathname==='/guide';
 $('guide').hidden=!guide;
 $('monitor').hidden=guide;
 document.querySelector('.tabs a[href="'+location.pathname+'"]').setAttribute('aria-current','page');
-if(guide) document.title='HelloGo2 · 交互指南';
+if(vision){
+ $('resultLabel').dataset.i18n='inference';
+ document.querySelector('#monitor h1').dataset.i18n='vision';
+}
+function setLanguage(language){
+ localeIndex=Math.max(0,locales.indexOf(language));
+ const selected=locales[localeIndex];
+ document.documentElement.lang=selected;
+ $('language').value=selected;
+ $('language').setAttribute('aria-label',t('language'));
+ document.title='HelloGo2 · '+t(guide?'guide':vision?'vision':'monitor');
+ document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
+ $('expand').title=t('fullscreen');
+ $('expand').setAttribute('aria-label',t('fullscreen'));
+ $('image').alt=t('imageAlt');
+ tickClock();
+ for(const label of document.querySelectorAll('.box span')){
+  label.textContent=t('person')+' '+label.dataset.score;
+ }
+ if(latest)update(latest);
+}
+$('language').onchange=()=>{
+ const value=$('language').value;
+ try{localStorage.setItem(languageKey,value)}catch{}
+ setLanguage(value);
+};
+window.addEventListener('storage',event=>{
+ if(event.key===languageKey)setLanguage(event.newValue);
+});
 let stamp = '';
 function fit(){
  const img=$('image'), screen=$('screen');
@@ -201,10 +261,10 @@ $('expand').hidden=!document.fullscreenEnabled;
 function camera(c){
  $('feed').hidden=$('fps').hidden=!c;
  $('waiting').hidden=!!c;
- put('people',c ? c.boxes.length+' 人':null);
- put('near',c ? (c.near ? '有人靠近':'无人靠近'):null);
+ put('people',c ? c.boxes.length+(localeIndex===2?'':' 人'):null);
+ put('near',c ? (t(c.near?'near':'clear')):null);
  $('near').style.color=c?.near?'#c96100':'';
- put('gesture',gestures[c?.gesture]);
+ put('gesture',!c?null:vision?Math.round(c.inference_ms)+' ms':t(c.gesture||'none'));
  if(!c){stamp='';return}
  if(!c.image)return;
  stamp=c.stamp;
@@ -217,36 +277,39 @@ function camera(c){
    const box=document.createElement('div'), label=document.createElement('span');
    box.className='box';
    Object.assign(box.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'});
-   label.textContent='行人 '+Math.round(p*100)+'%';
+   label.dataset.score=Math.round(p*100)+'%';
+   label.textContent=t('person')+' '+label.dataset.score;
    box.append(label);$('boxes').append(box);
   }
  };
  img.src='data:image/jpeg;base64,'+c.image;
 }
 function update(d){
+ latest=d;
  const s=d.sport,p=d.pad;
- $('link').classList.toggle('ok',s?.error===0);
- put('connection',!s?'Go2 未连接':s.error?'故障 '+s.error:'Go2 在线');
+ const status=d.lost?t('lost'):msg(d.status);
+ const live=guide?d.streaming:!!d.camera;
+ $('link').classList.toggle('ok',vision?live:s?.error===0);
+ put('connection',vision?t(live?'cameraLive':'cameraOffline'):
+     !s?t('offline'):s.error?t('error')+' '+s.error:t('online'));
+ $('link').title=$('connection').textContent;
  put('network',d.interface?'Go2  /  '+d.interface:'Go2');
  if(guide){
-  const notes={
-   monitor:'当前为只读监测。你可以观察识别结果，Go2 不会根据手势做动作。',
-   main:'当前为手势互动。请由老师使用手柄接管，网页只显示信息。',
-   drive:'当前为低速驾驶。由手柄控制移动，手势不会触发动作。'
-  };
-  put('guideStatus',d.status);
-  put('program',notes[d.program] || '未连接到服务，请先检查终端中的程序。');
-  put('danceNote',d.dance?'舞蹈已开启，请让老师确认周围空间充足。':'舞蹈已关闭。只有老师在互动命令后加上 --dance 才会启用。');
+  put('guideStatus',status);
+  put('program',t(d.program?'program_'+d.program:'noService'));
+  put('danceNote',t(d.dance?'danceOn':'danceOff'));
   return;
  }
- put('mode',s?'模式 '+s.mode:'等待数据');
- put('status',d.status);put('command',d.command);
+ put('status',vision&&!live&&d.status==='数据正常'?t('cameraWaiting'):status);
+ if(vision){camera(d.camera);return}
+ put('mode',s?t('mode')+' '+s.mode:t('waiting'));
+ put('command',msg(d.command));
  put('distance',fixed(d.distance));put('height',fixed(s?.height));
  put('speed',fixed(s && s.velocity.slice(0,2).every(Number.isFinite)?Math.hypot(...s.velocity.slice(0,2)):null));
  put('yaw',fixed(s?.velocity[2]));
  $('pad').classList.toggle('ok',!!p);
- put('padState',p?'已连接':'未连接');
- put('keys',p?p.keys.join(' + ')||'未按下':null);
+ put('padState',t(p?'connected':'disconnected'));
+ put('keys',p?p.keys.join(' + ')||t('unpressed'):null);
  for(const [id,i] of [['left',0],['right',2]]){
   const x=p?.axes[i], y=p?.axes[i+1], dot=$(id);
   dot.hidden=!(Number.isFinite(x)&&Number.isFinite(y));
@@ -261,10 +324,13 @@ async function poll(){
   const r=await fetch(guide?'/api/guide':'/api/state?after='+stamp,{signal:abort.signal,cache:'no-store'});
   if(!r.ok)throw Error();
   update(await r.json());
- }catch{update({status:'连接中断，正在重试'})}
+ }catch{update({lost:true})}
  finally{clearTimeout(timer);setTimeout(poll,guide||document.hidden?800:80)}
 }
-setInterval(()=>put('clock',new Date().toLocaleTimeString('zh-CN',{hour12:false})),500);
+let savedLanguage;
+try{savedLanguage=localStorage.getItem(languageKey)}catch{}
+setLanguage(savedLanguage);
+setInterval(tickClock,500);
 poll();
 </script>
 </html>

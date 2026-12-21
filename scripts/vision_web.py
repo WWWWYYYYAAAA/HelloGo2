@@ -1,0 +1,55 @@
+"""只读测试 Go2 前置相机和 YOLOv8n。运行 python3 scripts/vision_web.py eth0。"""
+
+import argparse
+import signal
+import sys
+from contextlib import ExitStack
+from pathlib import Path
+from threading import Event
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "source"))
+from hellogo2.control import Inputs
+from hellogo2.dashboard import serve
+from hellogo2.vision import Camera, Detector
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("interface", nargs="?", help="连接 Go2 的网卡名")
+    parser.add_argument("--models", type=Path, default=ROOT / "models")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--check", action="store_true", help="只测试本地推理，无需机器人")
+    args = parser.parse_args()
+    if not (args.models / "yolov8n.onnx").is_file():
+        parser.error("请先运行 python3 scripts/download_models.py --yolo-only")
+    if args.check:
+        import numpy as np
+        with ExitStack() as stack:
+            detector = Detector(args.models, stack, yolo_only=True)
+            result = detector.detect(np.zeros((360, 640, 3), dtype=np.uint8), 0)
+            print(f"YOLOv8n 自检通过，单帧耗时 {result.inference_ms:.1f} ms")
+        return
+    if not args.interface:
+        parser.error("请指定网卡，例如 python3 scripts/vision_web.py eth0")
+
+    from unitree_sdk2py.core.channel import ChannelFactoryInitialize
+
+    stop = Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stop.set())
+    ChannelFactoryInitialize(0, args.interface)
+    with serve(args.host, args.port, args.interface, Inputs(), "vision") as web:
+        with Camera(args.models, web=True, yolo_only=True) as camera:
+            while not stop.is_set():
+                if camera.error:
+                    raise RuntimeError(f"相机或 YOLO 推理失败，{camera.error}") from camera.error
+                scene = camera.scene
+                status = camera.warning or ("数据正常" if scene else "等待实时画面")
+                web.latest = (Inputs(scene=scene), status, "只读", args.interface)
+                stop.wait(0.03)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,6 @@
 """下载并核对课堂使用的 YOLOv8n 和 MediaPipe 模型。"""
 
+import argparse
 from hashlib import sha256
 from pathlib import Path
 from urllib.request import urlopen
@@ -16,9 +17,11 @@ MODELS = {
 }
 
 
-def prepare(directory=Path(__file__).resolve().parents[1] / "models"):
+def prepare(directory=Path(__file__).resolve().parents[1] / "models", *, yolo_only=False):
     directory.mkdir(parents=True, exist_ok=True)
     for name, (url, digest) in MODELS.items():
+        if yolo_only and name != "yolov8n.onnx":
+            continue
         path = directory / Path(name).name
         if not path.exists() or sha256(path.read_bytes()).hexdigest() != digest:
             print("下载", path)
@@ -31,4 +34,6 @@ def prepare(directory=Path(__file__).resolve().parents[1] / "models"):
 
 
 if __name__ == "__main__":
-    prepare()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--yolo-only", action="store_true", help="仅下载 YOLOv8n")
+    prepare(yolo_only=parser.parse_args().yolo_only)

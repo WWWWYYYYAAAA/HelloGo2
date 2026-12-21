@@ -16,6 +16,7 @@ class Scene:
     boxes: tuple = ()  # x, y, width, height 均为画面占比，最后一列是置信度
     jpeg: bytes = field(default=b"", repr=False)
     fps: float = 0.0
+    inference_ms: float = 0.0
 
 
 def classify(hands, labels):
@@ -39,17 +40,19 @@ def classify(hands, labels):
 
 
 class Detector:
-    def __init__(self, directory: Path, stack: ExitStack):
-        from .compat import load_mediapipe
-
-        mp = load_mediapipe()
-
-        self.mp = mp
-        vision = mp.tasks.vision
+    def __init__(self, directory: Path, stack: ExitStack, *, yolo_only=False):
         import cv2
 
         cv2.setNumThreads(2)
         self.net = cv2.dnn.readNetFromONNX(str(directory / "yolov8n.onnx"))
+        self.hands = None
+        if yolo_only:
+            return
+
+        from .compat import load_mediapipe
+
+        mp = self.mp = load_mediapipe()
+        vision = mp.tasks.vision
         options = vision.GestureRecognizerOptions(
             base_options=mp.tasks.BaseOptions(model_asset_path=str(directory / "gesture_recognizer.task")),
             num_hands=2)
@@ -85,18 +88,21 @@ class Detector:
         import cv2
 
         height, width = frame.shape[:2]
+        started = time.perf_counter()
         people = self.people(frame)
+        inference_ms = (time.perf_counter() - started) * 1000
         boxes = tuple((x / width, y / height, w / width, h / height, score)
                       for x, y, w, h, score in people)
         near = [b for b in people if b[2] > 0.30 * width and b[3] > 0.50 * height]
-        if len(near) != 1:
-            return Scene(stamp, bool(near), boxes=boxes)
+        scene = Scene(stamp, bool(near), boxes=boxes, inference_ms=inference_ms)
+        if self.hands is None or len(near) != 1:
+            return scene
         x, y, w, h, _ = near[0]
         rgb = cv2.cvtColor(frame[y:y+h, x:x+w], cv2.COLOR_BGR2RGB)
         image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=rgb)
         result = self.hands.recognize(image)
         labels = [g[0].category_name if g and g[0].score >= 0.65 else "" for g in result.gestures]
-        return Scene(stamp, True, classify(result.hand_landmarks, labels), boxes)
+        return replace(scene, gesture=classify(result.hand_landmarks, labels))
 
 
 def decode(data):
@@ -110,7 +116,8 @@ def decode(data):
 
 
 class Camera:
-    def __init__(self, directory, web=False):
+    def __init__(self, directory, web=False, *, yolo_only=False):
+        self.yolo_only = yolo_only
         self.web = web
         self.directory = directory
         self.scene = None
@@ -132,7 +139,7 @@ class Camera:
             from unitree_sdk2py.go2.video.video_client import VideoClient
 
             with ExitStack() as stack:
-                detector = Detector(self.directory, stack)
+                detector = Detector(self.directory, stack, yolo_only=self.yolo_only)
                 video = VideoClient()
                 video.SetTimeout(1.0)
                 video.Init()

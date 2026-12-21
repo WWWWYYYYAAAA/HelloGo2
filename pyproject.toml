@@ -27,4 +27,4 @@ package-dir = {"" = "source"}
 packages = ["hellogo2"]
 
 [tool.setuptools.package-data]
-hellogo2 = ["dashboard.html"]
+hellogo2 = ["dashboard.html", "languages.js"]

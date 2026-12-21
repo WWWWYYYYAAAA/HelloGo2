@@ -4,7 +4,7 @@
 
 ![HelloGo2 实时看板，显示相机、YOLO 检测框、运动状态和手柄输入](docs/dashboard.png)
 
-*预览使用 [MediaPipe 样图](https://storage.googleapis.com/mediapipe-assets/pose.jpg) 的实际 YOLO 检测结果，手柄和机器人数据为模拟值。*
+*预览使用 [MediaPipe 样图](https://storage.googleapis.com/mediapipe-assets/pose.jpg) 的实际 YOLO 检测结果，手势、手柄和机器人数据为模拟值。*
 
 ## 先试一下
 
@@ -23,6 +23,7 @@ bash third_party/install.sh
 | 想做什么 | 运行 |
 | --- | --- |
 | 实时看前置相机，按 Q 退出 | `python3 scripts/camera.py eth0` |
+| 网页单独测试前置相机和 YOLO 行人检测 | `python3 scripts/vision_web.py eth0` |
 | 在终端查看手柄按下、松开和组合键 | `python3 scripts/controller.py eth0` |
 | 让已安装[音响服务](tools/README.md)的 PC2 说英文 | `python3 -m tools.speaker say eth0 "Hello, everyone!"` |
 | 用 DDS 调节音量，0 为静音 | `python3 -m tools.speaker volume eth0 20` |
@@ -31,6 +32,8 @@ bash third_party/install.sh
 | 用手柄低速驾驶 | `python3 scripts/drive.py eth0` |
 | 原地互动，张掌打招呼、双手比心 | `python3 scripts/main.py eth0 --web` |
 
-网页顶部的[交互指南](http://127.0.0.1:8080/guide)介绍手柄接管、停车和手势。
+网页启动后打开 [127.0.0.1:8080](http://127.0.0.1:8080/)。右上角可切换 **简体中文、繁體中文、English**，浏览器会记住选择。[交互指南](http://127.0.0.1:8080/guide)介绍手柄接管、停车和手势。
+
+只测相机与 YOLO 时可用 `bash third_party/install.sh --yolo` 安装。只需要 DDS 时用 `bash third_party/install.sh --dds-only`，支持 x86_64 和 ARM64。
 
 **最后两项可驱动真机。** 由老师在空旷场地操作，先阅读[实机指南](docs/guide.md)。手柄回中并松开所有键，再单独按住 L1 一秒接管。保持按住，回中后松开 L1 请求停车。网页没有控制按钮。

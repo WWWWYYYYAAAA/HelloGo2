@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 BUTTONS = ("R1", "L1", "START", "SELECT", "R2", "L2", "F1", "F3",
            "A", "B", "X", "Y", "↑", "→", "↓", "←")
 HTML = Path(__file__).with_name("dashboard.html")
+LANGUAGES = HTML.with_name("languages.js")
 
 
 def number(value):
@@ -34,6 +35,7 @@ def telemetry(inputs, status, command, interface, after=""):
                             keys=[name for i, name in enumerate(BUTTONS) if pad.keys & (1 << i)])
     if scene and now - scene.stamp <= 0.75 and scene.jpeg:
         camera = dict(stamp=str(scene.stamp), fps=number(scene.fps), boxes=scene.boxes,
+                      inference_ms=number(scene.inference_ms),
                       near=scene.person, gesture=scene.gesture)
         if after != camera["stamp"]:
             camera["image"] = base64.b64encode(scene.jpeg).decode("ascii")
@@ -50,10 +52,15 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/", "/guide"):
             content = self.server.page
             mime = "text/html"
+        elif url.path == "/languages.js":
+            content = self.server.languages
+            mime = "text/javascript"
         elif url.path == "/api/guide":
             inputs, status, _, interface = self.server.latest
             data = dict(interface=interface, status=status, program=self.server.program,
                         dance=self.server.dance, sport=None)
+            scene = inputs.scene
+            data["streaming"] = bool(scene and time.monotonic() - scene.stamp <= 0.75 and scene.jpeg)
             if time.monotonic() - inputs.sport_stamp <= 0.5:
                 data["sport"] = dict(error=inputs.error)
             content = json.dumps(data).encode()
@@ -83,6 +90,9 @@ class Handler(BaseHTTPRequestHandler):
 def serve(host, port, interface, initial, program="monitor", dance=False):
     with ThreadingHTTPServer((host, port), Handler) as server:
         server.page = HTML.read_bytes()
+        if program == "vision":
+            server.page = server.page.replace(b'data-view="dashboard"', b'data-view="vision"')
+        server.languages = LANGUAGES.read_bytes()
         server.program = program
         server.dance = dance
         server.latest = (initial, "等待数据", "只读", interface)
