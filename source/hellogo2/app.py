@@ -162,7 +162,7 @@ def start(*, monitor=False, drive=False, speaker=None):
     elif not drive:
         parser.add_argument("--trajectory", type=Path, help="循环轨迹 CSV，默认原地")
         parser.set_defaults(dance=True, look=True)
-        for name, description in (("look", "行人靠近时小幅抬头"), ("dance", "手势触发舞蹈")):
+        for name, description in (("look", "行人靠近时抬头"), ("dance", "手势触发舞蹈")):
             group = parser.add_mutually_exclusive_group()
             group.add_argument("--no-" + name, dest=name, action="store_false",
                                help="关闭默认启用的" + description)

@@ -82,7 +82,7 @@ def test_loopback(stack):
         assert session.active and session.pose_started is None
         assert [r[0] for r in requests] == [1027, 1003, 1028, 1007, 1007, 1003]
         assert json.loads(requests[2][1]) == {"data": True}
-        assert json.loads(requests[3][1])["y"] == -0.15
+        assert json.loads(requests[3][1])["y"] == -0.78
         assert json.loads(requests[4][1])["y"] == 0.0
     finally:
         session.release()

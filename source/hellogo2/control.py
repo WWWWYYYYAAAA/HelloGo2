@@ -97,7 +97,7 @@ class Inputs:
         if not (self.remote and self.remote.linked and 0 <= now - self.remote.stamp <= 0.30):
             return "等待手柄连接确认"
         if not (0.20 <= self.height <= 0.45 and len(self.attitude) == 2
-                and all(abs(angle) <= 0.5 for angle in self.attitude)
+                and all(math.isfinite(angle) for angle in self.attitude)
                 and all(math.isfinite(v) for v in self.velocity)):
             return "请检查机身高度和姿态"
         return ""
@@ -219,6 +219,10 @@ class Controller:
         if self.drive or not self.session.active:
             fault = fault or missing
         pad = inputs.pad
+        # 站姿检查只用于开始接管和驾驶。手势互动中俯仰变化是预期动作。
+        if (not fault and inputs.error and (not self.session.active or self.drive)
+                and any(abs(angle) > 0.5 for angle in inputs.attitude)):
+            fault = "请检查机身高度和姿态"
         if not fault and not self.session.active and inputs.error and (
                 math.hypot(*inputs.velocity[:2]) > 0.08 or abs(inputs.velocity[2]) > 0.15):
             fault = "请等待 Go2 静止"

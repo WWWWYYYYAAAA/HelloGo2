@@ -8,6 +8,8 @@ from threading import Lock
 
 from .control import Inputs, L1, Pad, ZERO
 
+LOOK_PITCH = -0.78  # rad，与 deploy_robot_1Dec 的 Euler 请求一致
+
 
 class Sensors:
     def __init__(self):
@@ -174,7 +176,7 @@ class SportSession:
         if self.pose_started is None:
             self.call("BalanceStand")
         self.tilted = True  # 记录需要复位的目标，实际俯仰由 IMU 判断。
-        self.call("Euler", 0.0, -0.15, 0.0)
+        self.call("Euler", 0.0, LOOK_PITCH, 0.0)
 
     def level(self, *, leave_pose=True):
         if self.tilted:

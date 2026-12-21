@@ -115,7 +115,7 @@ class Go2Inputs(unittest.TestCase):
         status = telemetry(x, "", "", "")
         self.assertTrue(status["sport"]["ready"])
         self.assertEqual(status["sport"]["error"], 100)
-        for change in (dict(mode=1), dict(height=.07), dict(attitude=(.7, 0)),
+        for change in (dict(mode=1), dict(height=.07), dict(attitude=(math.nan, 0)),
                        dict(remote=None), dict(error=1091), dict(error=1002), dict(error=1001),
                        dict(error=1006), dict(error=2006), dict(error=4123)):
             with self.subTest(change=change):
@@ -176,7 +176,7 @@ class Go2Inputs(unittest.TestCase):
         self.assertTrue(self.ctrl.blocked)
         self.sport.Pose.assert_called_once_with(True)
         self.sport.BalanceStand.assert_not_called()
-        self.sport.Euler.assert_any_call(0., -.15, 0.)
+        self.sport.Euler.assert_any_call(0., -.78, 0.)
         self.sport.Hello.assert_called_once()
         self.sport.Move.assert_not_called()
         self.assertEqual(say.call_args_list, [call("Gesture mode on."),
@@ -228,7 +228,7 @@ class Go2Inputs(unittest.TestCase):
             self.frame(person=True)
             self.assertFalse(self.session.tilted)
             self.frame(person=True, code=1091)
-            self.sport.Euler.assert_called_with(0., -.15, 0.)
+            self.sport.Euler.assert_called_with(0., -.78, 0.)
             x = self.frame(person=True, code=1091, pitch=-.15)
             self.assertIn("已抬头", self.ctrl.status)
             sport = telemetry(x, "", "", "", expected=self.ctrl.expected)["sport"]
@@ -281,7 +281,7 @@ class Go2Inputs(unittest.TestCase):
             self.frame(person=i % 6 != 0, code=1091, distance=math.inf, pitch=-.065)
         self.assertEqual(self.ctrl.status, "已抬头，等待手势")
         self.sport.Pose.assert_called_once_with(True)
-        self.sport.Euler.assert_called_once_with(0., -.15, 0.)
+        self.sport.Euler.assert_called_once_with(0., -.78, 0.)
         self.sport.StopMove.assert_called_once()
         self.assertTrue(self.ctrl.interacting)
         self.frame(person=True, code=1091, pitch=-.14)
@@ -357,7 +357,7 @@ class Go2Inputs(unittest.TestCase):
         self.sport.Euler.assert_not_called()
         self.frame(person=True, code=1091)
         self.sport.Pose.assert_called_once_with(True)
-        self.sport.Euler.assert_called_once_with(0., -.15, 0.)
+        self.sport.Euler.assert_called_once_with(0., -.78, 0.)
 
     def test_stationary_mode_arms_without_range_and_waits_for_data(self):
         self.ctrl.look = True
@@ -380,3 +380,28 @@ class Go2Inputs(unittest.TestCase):
         self.assertEqual(self.ctrl.status, "等待姿态复位")
         self.assertFalse(self.ctrl.route_stopped)
         self.assertTrue(self.ctrl.interacting)
+
+    def test_reference_pitch_does_not_release_gesture_mode(self):
+        self.ctrl.look = True
+        self.enter()
+        self.frame(person=True)
+        self.frame(person=True, code=1091)
+        self.sport.Euler.assert_called_once_with(0., -.78, 0.)
+        for pitch in (-.51, -.75, -.78, -.8):
+            x = self.frame(person=True, code=1091, pitch=pitch)
+            self.assertTrue(self.ctrl.interacting)
+            self.assertTrue(telemetry(x, "", "", "", expected=self.ctrl.expected)["sport"]["ready"])
+        self.sport.SwitchJoystick.assert_called_once_with(False)
+        for _ in range(23):
+            self.frame(L1, direct=True, code=1091, pitch=-.78)
+        self.assertFalse(self.ctrl.interacting)
+        self.sport.Euler.assert_called_with(0., 0., 0.)
+        self.sport.SwitchJoystick.assert_called_with(True)
+
+    def test_pitch_sanity_before_takeover_and_invalid_imu(self):
+        self.frame(pitch=-.75)
+        self.assertFalse(self.ctrl.ready)
+        self.frame()
+        self.enter()
+        self.frame(pitch=math.nan)
+        self.assertFalse(self.ctrl.interacting)
