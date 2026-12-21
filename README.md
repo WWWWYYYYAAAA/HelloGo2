@@ -33,6 +33,8 @@ Open the [dashboard](http://127.0.0.1:8080/) and face the camera alone. Hold one
 
 `web_test.py` shows the camera, gestures, controller and robot state without sending motion commands. The controller stays active. **Speaker** uses the built-in speaker by default (0–10). Select the [external speaker](tools/README.md) (0–200%) there or start with `--speaker external`.
 
+Go2’s built-in speaker integration was inspired by [unitree_webrtc_connect](https://github.com/legion1581/unitree_webrtc_connect).
+
 | Task | Command |
 | --- | --- |
 | View the camera locally, press Q to quit | `python3 scripts/camera.py eth0` |

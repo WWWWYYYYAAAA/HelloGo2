@@ -33,6 +33,8 @@ python3 scripts/web_test.py eth0
 
 `web_test.py` 显示相机、手势、手柄和机器狗状态，不发送运动指令。手柄原厂功能仍然有效。**音响**默认使用机身喇叭（0–10 档），可在网页切换到[外置喇叭](tools/README.md)（0–200%），或启动时加 `--speaker external`。
 
+Go2 机身扬声器的调用方式参考了 [unitree_webrtc_connect](https://github.com/legion1581/unitree_webrtc_connect)。
+
 | 用途 | 命令 |
 | --- | --- |
 | 本地显示相机画面，按 Q 退出 | `python3 scripts/camera.py eth0` |
