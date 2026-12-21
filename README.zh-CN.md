@@ -1,5 +1,8 @@
 # HelloGo2
 
+> [!WARNING]
+> 当前版本并非正式版本，尚未经过全面的稳定性测试。
+
 [English](README.md) · **简体中文** · [MIT 许可证](LICENSE)
 
 向 Go2 张开手掌，它会抬爪打招呼。HelloGo2 用 Python 和 [Unitree SDK2](https://github.com/unitreerobotics/unitree_sdk2_python) 高层运动服务连接前置相机、手势识别和手柄，无需 ROS。

@@ -1,5 +1,8 @@
 # HelloGo2
 
+> [!WARNING]
+> This is not an official release. HelloGo2 has not undergone comprehensive stability testing.
+
 **English** · [简体中文](README.zh-CN.md) · [MIT License](LICENSE)
 
 Show Go2 an open palm and it raises a paw. HelloGo2 connects the front camera, hand gestures and the controller using Python and the [Unitree SDK2](https://github.com/unitreerobotics/unitree_sdk2_python) high-level motion service. No ROS required.
