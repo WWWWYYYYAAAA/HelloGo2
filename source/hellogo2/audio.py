@@ -47,6 +47,13 @@ class SpeakerOutput:
                 self.output = output
                 self.last_job = None
 
+    def stop_playback(self):
+        """让机身音频线程退出扩音模式，丢弃队列中的旧录音，不切换输出。"""
+        with self.lock:
+            self.cancel.set()
+            self.cancel = Event()
+            self.last_job = None
+
     def _vui(self):
         if self.vui is None:
             from tools.builtin_speaker import vui_client

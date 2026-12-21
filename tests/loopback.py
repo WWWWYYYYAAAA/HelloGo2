@@ -6,6 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
+from threading import Event
 
 import cv2
 import numpy as np
@@ -38,11 +39,16 @@ def test_loopback(stack):
 
     requests = []
     slow_handoff = False
+    hold_dance = False
+    dancing = Event()
+    delayed_response = None
+    stop_priorities = []
     response = publisher("rt/api/sport/response", Response_)
     image_response = publisher("rt/api/videohub/response", Response_)
     image = cv2.imencode(".jpg", np.zeros((24, 32, 3), np.uint8))[1].tolist()
 
     def handle(request):
+        nonlocal delayed_response
         identity = request.header.identity
         requests.append((identity.api_id, request.parameter))
         # 模拟动作执行完才回复，以及交还手柄晚于原有 250 ms 超时。
@@ -50,6 +56,16 @@ def test_loopback(stack):
                                        json.loads(request.parameter)["data"] and slow_handoff):
             time.sleep(0.40)
         header = ResponseHeader_(identity, ResponseStatus_(0))
+        if hold_dance and identity.api_id == 1023:
+            # 舞蹈请求占用普通队列。只有优先级停车才提前返回舞蹈回执。
+            delayed_response = Response_(header, "", [])
+            dancing.set()
+            return
+        if identity.api_id == 1003:
+            stop_priorities.append(request.header.policy.priority)
+            if delayed_response is not None and request.header.policy.priority == 1:
+                response.Write(delayed_response)
+                delayed_response = None
         if not request.header.policy.noreply:
             if identity.api_id == 1001:
                 image_response.Write(Response_(header, "", image))
@@ -129,6 +145,16 @@ def test_loopback(stack):
     while len(clips) < 4 and time.monotonic() < until:
         time.sleep(.02)
     assert clips == ["Hello", "Heart", "Dance1", "Dance2"], clips
+    requests.clear()
+    hold_dance = True
+    session.audio = None
+    session.action("Dance2")
+    assert dancing.wait(2) and session.action_pending()
+    assert session.interrupt_dance() == 0
+    assert session.pending.result(timeout=2) == 0
+    assert not session.action_pending()
+    assert [r[0] for r in requests] == [1023, 1003], requests
+    assert stop_priorities[-1] == 1
     camera = VideoClient()
     camera.Init()
     code, data = camera.GetImageSample()

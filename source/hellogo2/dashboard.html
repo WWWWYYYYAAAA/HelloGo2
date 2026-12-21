@@ -45,7 +45,8 @@ article{background:white;border-radius:24px;padding:23px 24px;box-shadow:0 3px 1
 #image,#boxes,#hands{display:block;width:100%;height:100%;position:absolute}
 #hands{pointer-events:none}
 .box{position:absolute;border:2.5px solid #0084ff;border-radius:6px;box-shadow:0 0 0 1px #fff5}
-.box span{position:absolute;left:-2px;top:-2px;background:#007aff;padding:3px 8px;border-radius:5px 0 6px;color:#fff;font-size:12px;white-space:nowrap;font-weight:600}
+.box.right span{left:auto;right:-2px;border-radius:0 5px 0 6px}
+.box span{position:absolute;z-index:1;left:-2px;top:-2px;background:#007aff;padding:3px 8px;border-radius:5px 0 6px;color:#fff;font-size:12px;white-space:nowrap;font-weight:600}
 #fps,#expand{position:absolute;border:none;border-radius:10px;background:#1118;backdrop-filter:blur(10px);color:#fff;bottom:14px}
 #fps{left:14px;padding:6px 10px;font-size:12px;font-weight:500}
 #expand{cursor:pointer;right:14px;padding:8px;display:grid;place-items:center}
@@ -144,7 +145,22 @@ html[lang="en"] .info b{font-size:16px}
 html[data-speaker="off"] .testOnly{display:none}
 html[data-speaker="volume"] #speaker .settings{display:block;max-width:580px}
 html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none}
-#speaker{grid-column:1/-1;scroll-margin:16px}
+#speaker,#motionSettings{grid-column:1/-1;scroll-margin:16px}
+#motionSettings p{margin-top:9px;line-height:1.55;font-size:13px;color:var(--muted)}
+#motionSettings .controls{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));margin:18px 0}
+#motionSettings label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600}
+#motionSettings input{font:inherit;accent-color:var(--blue);min-width:0}
+#motionSettings input[type=checkbox]{width:21px;height:21px;cursor:pointer;flex:none}
+#motionSettings input:not([type=checkbox]){border:1px solid #d5d6dc;border-radius:9px;background:var(--bg);padding:9px}
+#motionSettings input[type=number]{width:81px}
+#motionSettings .row{gap:12px;flex-wrap:wrap}
+#gestureAuth{flex-wrap:wrap;min-width:0;max-width:100%}
+#gestureCode{width:min(230px,100%)}
+#saveGestures{cursor:pointer;font:inherit;background:#0071e3;color:#fff;border:0;border-radius:10px;padding:11px 18px}
+#saveGestures:disabled{opacity:.5;cursor:default}
+#motionSettings #activeSettings{font-weight:600;color:#995000}
+#gestureFeedback{color:#006b59}
+#gestureFeedback.error{color:#ab3510}
 #speakerOutput{max-width:58%;color:var(--blue);font-weight:600}
 #speaker p{color:var(--muted);line-height:1.55;font-size:13px;margin:7px 0}
 #speaker .settings{display:grid;gap:25px;grid-template-columns:1.35fr 1fr 1fr;margin-top:19px}
@@ -191,7 +207,7 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
     <li><strong data-i18n="response">看回应，再放下手</strong><p data-i18n="responseText">等 Go2 完成动作，放下手让识别结果回到“无”，再做下一次手势。</p></li>
    </ol>
    <p class="warning" data-i18n="manualText">空闲时推杆切换到原厂手动，摇杆回中且站稳半秒后恢复互动。</p>
-   <p class="warning" data-i18n="clearanceText">前方距离不超过 0.40 米时，仍可进入互动、抬头和招手。请留出活动空间，避开前腿。</p>
+   <p class="warning" id="clearanceNote" hidden></p>
    <p class="warning"><strong data-i18n="finish">结束互动</strong> <span data-i18n="finishText">松开后再单独长按 L1 一秒请求停车并退出。短按不会退出。音响会提示“Gesture mode off”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。</span></p>
   </article>
   <div class="guide-grid" style="grid-template-columns:minmax(0,1fr)">
@@ -348,6 +364,24 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
    <div class="reading"><small data-i18n="keys">当前按键</small><span id="keys">—</span></div>
   </article>
  </aside>
+<article id="motionSettings" hidden>
+ <h2><svg viewBox="0 0 24 24"><path d="M3 7h6m6 0h6M3 17h10m6 0h2"/><circle cx="12" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg><span data-i18n="gestureSettings"></span></h2>
+ <p id="activeSettings"></p>
+ <p data-i18n="settingsHint"></p>
+ <form id="gestureForm">
+  <div class="controls">
+   <label><span data-i18n="jumpSwitch"></span><input id="allowForward" type="checkbox" role="switch"></label>
+   <label><span data-i18n="rangeSwitch"></span><input id="gestureClearance" type="checkbox" role="switch"></label>
+   <label><span data-i18n="normalRange"></span><input id="generalMeters" type="number" step="0.01" min="0.01" max="100" required></label>
+   <label><span data-i18n="jumpRange"></span><input id="forwardMeters" type="number" step="0.01" min="0.01" max="100" required></label>
+  </div>
+  <div class="row">
+   <label id="gestureAuth" hidden><span data-i18n="gestureCode"></span><input id="gestureCode" type="password" autocomplete="off" maxlength="32"></label>
+   <button id="saveGestures" type="submit" data-i18n="applySettings" disabled></button>
+   <span id="gestureFeedback" role="status"></span>
+  </div>
+ </form>
+</article>
 <article id="speaker" class="testOnly">
  <div class="spread">
   <h2><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg><span data-i18n="speaker">Speaker</span></h2>
@@ -425,9 +459,6 @@ function setLanguage(language){
  $('skeletonToggle').setAttribute('aria-label','MediaPipe · '+t('handOverlay'));
  $('speakerOutput').setAttribute('aria-label',t('speakerOutput'));
  tickClock();
- for(const label of document.querySelectorAll('.box span')){
-  label.textContent=t('person')+' '+label.dataset.score;
- }
  if(latest)update(latest);
 }
 $('language').onchange=()=>{
@@ -512,15 +543,74 @@ function camera(c){
   $('boxes').replaceChildren();
   for(const [x,y,w,h,p] of c.boxes){
    const box=document.createElement('div'), label=document.createElement('span');
-   box.className='box';
+   box.className=x>.5?'box right':'box';
    Object.assign(box.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'});
-   label.dataset.score=Math.round(p*100)+'%';
-   label.textContent=t('person')+' '+label.dataset.score;
+   label.textContent=(c.box_label||'person')+' '+Math.round(p*100)+'%';
    box.append(label);$('boxes').append(box);
   }
  };
  img.src='data:image/jpeg;base64,'+c.image;
 }
+let editing=false,saving=false,gestureVersion='';
+function clearanceMessage(g){
+ return g.gesture_clearance?t('clearanceText').replace('{m}',g.distance.toFixed(2)).replace('{f}',g.forward_distance.toFixed(2)):t('clearanceOff');
+}
+function feedback(key,error=false){
+ const note=$('gestureFeedback');
+ note.classList.toggle('error',error);
+ if(key)note.dataset.i18n=key;else delete note.dataset.i18n;
+ note.textContent=key?t(key):'';
+}
+function renderSettings(d){
+ const g=d.gestures;
+ $('motionSettings').hidden=!g;
+ if(!g)return;
+ $('gestureAuth').hidden=!d.gestureNeedsCode;
+ put('activeSettings',t(g.allow_forward?'forwardOn':'forwardOff')+' '+clearanceMessage(g));
+ if(!editing&&!saving&&gestureVersion!==d.gestureVersion){
+  gestureVersion=d.gestureVersion;
+  $('allowForward').checked=g.allow_forward;
+  $('gestureClearance').checked=g.gesture_clearance;
+  $('generalMeters').value=g.distance.toFixed(2);
+  $('forwardMeters').value=g.forward_distance.toFixed(2);
+ }
+ $('saveGestures').disabled=saving||!editing;
+}
+$('gestureForm').oninput=()=>{
+ editing=true;
+ feedback('settingsDraft');
+ $('saveGestures').disabled=saving;
+};
+$('gestureForm').onsubmit=async event=>{
+ event.preventDefault();
+ if(saving||!editing||!latest?.gestures)return;
+ const code=$('gestureCode').value.trim();
+ if(latest.gestureNeedsCode&&!code){feedback('badGestureCode',true);$('gestureCode').focus();return}
+ const body={allow_forward:$('allowForward').checked,gesture_clearance:$('gestureClearance').checked,
+             distance:$('generalMeters').valueAsNumber,forward_distance:$('forwardMeters').valueAsNumber};
+ if(body.forward_distance<body.distance){feedback('badRange',true);return}
+ saving=true;
+ for(const input of $('gestureForm').elements)input.disabled=true;
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),4000);
+ try{
+  const r=await fetch('/api/gestures',{method:'POST',signal:abort.signal,
+   headers:{'Content-Type':'application/json','X-Gesture-Code':code,'If-Match':gestureVersion},
+   body:JSON.stringify(body)});
+  if(r.status===204){
+   editing=false;
+   feedback('settingsSaved');
+  }else if(r.status===412){
+   editing=false;gestureVersion='';
+   feedback('settingsChanged',true);
+  }else feedback(r.status===403?'badGestureCode':r.status===400?'badRange':'settingsError',true);
+ }catch{feedback('settingsError',true)}
+ finally{
+  clearTimeout(timer);
+  saving=false;
+  for(const input of $('gestureForm').elements)input.disabled=false;
+  renderSettings(latest);
+ }
+};
 function update(d){
  latest=d;
  if(!guide && d.speaker && speakerTarget && !changingOutput){
@@ -544,10 +634,13 @@ function update(d){
   put('program',t(d.program?'program_'+d.program:'noService'));
   put('danceNote',t(d.dance?'danceOn':'danceOff'));
   put('forwardNote',t(d.allow_forward?'forwardOn':'forwardOff'));
+  $('clearanceNote').hidden=!d.gestures;
+  if(d.gestures)put('clearanceNote',clearanceMessage(d.gestures));
   return;
  }
  put('status',vision&&!live&&d.status==='数据正常'?t('cameraWaiting'):status);
  if(vision){camera(d.camera);return}
+ renderSettings(d);
  put('mode',s?t('mode')+' '+s.mode:t('waiting'));
  put('pitch',Number.isFinite(s?.pitch)?s.pitch.toFixed(1)+'°':null);
  put('command',msg(d.command));

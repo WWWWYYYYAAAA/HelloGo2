@@ -43,6 +43,22 @@ class OutputTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.output.select("unknown")
 
+    def test_stop_dance_keeps_output_available(self):
+        started = threading.Event()
+
+        def play(topic, value, cancel):
+            started.set()
+            cancel.wait(1)
+
+        self.output.hub.play.side_effect = play
+        dance = self.output.enqueue(speaker.PLAY, "Dance1")
+        self.assertTrue(started.wait(1))
+        self.output.stop_playback()
+        self.assertFalse(dance.result(2))
+        self.assertEqual(self.output.output, "builtin")
+        self.output.hub.play.side_effect = None
+        self.assertTrue(self.output.enqueue(speaker.PLAY, "Hello").result(1))
+
     def test_switch_cancels_active_and_queued_clips(self):
         started = threading.Event()
 

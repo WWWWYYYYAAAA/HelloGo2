@@ -1,4 +1,4 @@
-"""网页监测，可选机身或外置音响。网页没有运动接口。"""
+"""网页监测、手势设置和音响控制。页面不能直接发送运动指令。"""
 
 import argparse
 import base64
@@ -7,6 +7,7 @@ import math
 import secrets
 import time
 from contextlib import contextmanager
+from dataclasses import asdict, fields
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import ip_address
 from pathlib import Path
@@ -14,6 +15,7 @@ from threading import Lock, Thread
 from urllib.parse import parse_qs, urlsplit
 
 from .audio import SpeakerOutput
+from .control import GestureSettings
 
 BUTTONS = ("R1", "L1", "START", "SELECT", "R2", "L2", "F1", "F3",
            "A", "B", "X", "Y", "↑", "→", "↓", "←")
@@ -28,7 +30,11 @@ def add_web_options(parser):
                        help="关闭默认网页服务，在终端运行")
     group.add_argument("--web", dest="web", action="store_true", help=argparse.SUPPRESS)
     parser.set_defaults(web=True)
-    parser.add_argument("--host", default="127.0.0.1", help="网页监听地址，默认仅本机访问")
+    binding = parser.add_mutually_exclusive_group()
+    binding.add_argument("--host", default="127.0.0.1",
+                         help="网页监听地址，默认 127.0.0.1，设置 0.0.0.0 监听所有 IPv4 网卡")
+    binding.add_argument("--lan", dest="host", action="store_const", const="0.0.0.0",
+                         help="等同于 --host 0.0.0.0，仅在可信局域网使用")
     parser.add_argument("--port", type=int, default=8080, help="网页端口，默认 8080")
 
 
@@ -53,6 +59,7 @@ def telemetry(inputs, status, command, interface, after="", expected=None):
                             keys=[name for i, name in enumerate(BUTTONS) if pad.keys & (1 << i)])
     if scene and scene.jpeg and (scene.held or now - scene.stamp <= 0.75):
         camera = dict(stamp=str(scene.stamp), fps=number(scene.fps), boxes=scene.boxes,
+                      box_label="person" if scene.boxes else None,
                       held=scene.held,
                       inference_ms=number(scene.inference_ms),
                       has_yolo=scene.has_yolo, has_gestures=scene.has_gestures,
@@ -78,24 +85,32 @@ def speaker_request(speaker, payload):
     return topic, speaker.check(topic, value)
 
 
+def gesture_request(payload):
+    if not isinstance(payload, dict) or set(payload) != {field.name for field in fields(GestureSettings)}:
+        raise ValueError("手势设置格式错误")
+    return GestureSettings(**payload)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
     def do_POST(self):
         speaker = self.server.speaker
-        if self.path != "/api/speaker" or speaker is None:
+        settings = self.path == "/api/gestures" and self.server.gesture_settings is not None
+        if not settings and (self.path != "/api/speaker" or speaker is None):
             self.send_error(404)
             return
         # 仅接受本页主动提交的 JSON。局域网访问另需终端显示的本次启动码。
         host = self.headers.get("Host", "")
         origin = self.headers.get("Origin")
-        code = self.headers.get("X-Speaker-Code", "")
+        expected = self.server.gesture_code if settings else self.server.speaker_code
+        code = self.headers.get("X-Gesture-Code" if settings else "X-Speaker-Code", "")
         if (not host or origin != "http://" + host or not code.isascii()
-                or not secrets.compare_digest(code, self.server.speaker_code)):
+                or not secrets.compare_digest(code, expected)):
             self.send_error(403)
             return
-        if not self.server.speaker_code and host.split(":")[0] not in ("127.0.0.1", "localhost"):
+        if not expected and host.split(":")[0] not in ("127.0.0.1", "localhost"):
             self.send_error(403)
             return
         try:
@@ -104,6 +119,18 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
             self.connection.settimeout(5)
             payload = json.loads(self.rfile.read(size).decode("utf-8"))
+            if settings:
+                updated = gesture_request(payload)
+                # 只替换不可变设置。控制线程在下一轮读取，HTTP 线程不调用 SDK。
+                with self.server.gesture_lock:
+                    if self.headers.get("If-Match") != self.server.gesture_version:
+                        self.send_error(412)
+                        return
+                    self.server.gesture_settings = updated
+                    self.server.gesture_version = secrets.token_hex(8)
+                self.send_response(204)
+                self.end_headers()
+                return
             output = self.server.output
             if (output and isinstance(payload, dict) and set(payload) == {"action", "value"}
                     and payload["action"] == "output"):
@@ -167,8 +194,10 @@ class Handler(BaseHTTPRequestHandler):
             mime = "application/json"
         elif url.path == "/api/guide":
             inputs, status, _, interface = self.server.latest
+            settings = self.server.gesture_settings
             data = dict(interface=interface, status=status, program=self.server.program,
-                        dance=self.server.dance, allow_forward=self.server.allow_forward,
+                        dance=self.server.dance, allow_forward=bool(settings and settings.allow_forward),
+                        gestures=asdict(settings) if settings else None,
                         interacting=self.server.interacting, sport=None)
             scene = inputs.scene
             data["streaming"] = bool(scene and not scene.held and time.monotonic() - scene.stamp <= 0.75 and scene.jpeg)
@@ -181,6 +210,11 @@ class Handler(BaseHTTPRequestHandler):
             after = parse_qs(url.query).get("after", [""])[0]
             data = telemetry(*self.server.latest, after=after, expected=self.server.expected)
             data["interacting"] = self.server.interacting
+            if self.server.gesture_settings is not None:
+                with self.server.gesture_lock:
+                    data["gestures"] = asdict(self.server.gesture_settings)
+                    data["gestureVersion"] = self.server.gesture_version
+                data["gestureNeedsCode"] = bool(self.server.gesture_code)
             if self.server.output:
                 data["speaker"] = dict(output=self.server.output.output, status=self.server.output.status())
             content = json.dumps(data, allow_nan=False).encode()
@@ -203,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
 
 @contextmanager
 def serve(host, port, interface, initial, program="monitor", dance=False, *, speaker=None,
-          allow_forward=False):
+          allow_forward=True, gesture_clearance=False):
     with ThreadingHTTPServer((host, port), Handler) as server:
         server.page = HTML.read_bytes()
         if program == "vision":
@@ -227,10 +261,22 @@ def serve(host, port, interface, initial, program="monitor", dance=False, *, spe
         server.interacting = False
         server.expected = None
         server.dance = dance
-        server.allow_forward = allow_forward
+        server.gesture_settings = None
+        if program == "main":
+            server.gesture_settings = GestureSettings(allow_forward, gesture_clearance)
+            server.gesture_lock = Lock()
+            server.gesture_version = secrets.token_hex(8)
+            server.gesture_code = ""
+            if not ip_address(server.server_address[0]).is_loopback:
+                server.gesture_code = secrets.token_urlsafe(12)
+                print("局域网手势设置码", server.gesture_code, flush=True)
         server.latest = (initial, "等待数据", "只读", interface)
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
+        if server.server_address[0] == "0.0.0.0":
+            print(f"网页监听 0.0.0.0，局域网请用运行程序的电脑 IP 和端口 {server.server_port} 访问。"
+                  "画面无需登录，请仅在可信网络使用。", flush=True)
+            host = "127.0.0.1"
         print(f"实时监控 http://{host}:{server.server_port}/", flush=True)
         try:
             yield server

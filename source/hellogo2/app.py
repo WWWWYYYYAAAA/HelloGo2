@@ -58,7 +58,7 @@ def audio_player(directory, stack):
             sd.play(*sounds[action], blocking=False)
 
     stack.callback(sd.stop)
-    return play
+    return play, sd.stop
 
 
 def voice_prompts(speaker, stack, *, clips=False):
@@ -98,26 +98,32 @@ def run(args):
                 program = "capture"
             web = stack.enter_context(serve(args.host, args.port, args.interface,
                                             sensors.snapshot(None), program, args.dance,
-                                            speaker=output, allow_forward=args.allow_forward))
+                                            speaker=output, allow_forward=args.allow_forward,
+                                            gesture_clearance=args.gesture_clearance))
         # 驾驶和基本监测的网页可以只预览视频，无需额外安装手势模型。
         camera = None
         if args.vision or args.web:
             camera = stack.enter_context(Camera(args.models, args.web or bool(capture), preview=not args.vision))
         if not args.monitor:
-            play = audio_player(args.audio, stack) if args.audio else None
+            play, stop_audio = audio_player(args.audio, stack) if args.audio else (None, None)
             announce = voice_prompts(output, stack) if output else None
             if output and play is None:
                 play = voice_prompts(output, stack, clips=True)
+                stop_audio = output.stop_playback
             # 与参考工程一致，长动作和交还手柄允许等待 10 秒。独立客户端
             # 避免招手等动作阻塞姿态刷新、网页和 L1 退出检测。
             worker = None if args.drive else stack.enter_context(ThreadPoolExecutor(max_workers=1))
-            session = SportSession(connect_sport(), audio=play, worker=worker,
+            session = SportSession(connect_sport(), audio=play, worker=worker, stop_audio=stop_audio,
                                    action_client=connect_sport(timeout=10.0) if worker else None)
             controller = Controller(session, route, drive=args.drive, dance=args.dance,
-                                    look=args.look, announce=announce, allow_forward=args.allow_forward)
+                                    look=args.look, announce=announce, allow_forward=args.allow_forward,
+                                    gesture_clearance=args.gesture_clearance)
             stack.callback(controller.close)
             if not args.drive:
                 print(f"抬头{'开启' if args.look else '关闭'}，舞蹈{'开启' if args.dance else '关闭'}。")
+                if not capture:
+                    print(f"前跳和前扑{'开启' if args.allow_forward else '仅预览'}，"
+                          f"手势测距{'开启' if args.gesture_clearance else '关闭'}，请确认前方及落点无人。")
             print("真机模式，请先确认原厂手柄可用、机器狗已站稳、场地已清空。")
         else:
             print("只读监测，原厂手柄仍有效。")
@@ -142,6 +148,8 @@ def run(args):
                     last_print = now
                 command = "只读监测"
             else:
+                if web and web.gesture_settings is not None:
+                    controller.configure(web.gesture_settings)
                 if capture:
                     capture.tick(controller, now, inputs)
                 else:
@@ -165,19 +173,24 @@ def start(*, monitor=False, drive=False, speaker=None, capture=None):
     parser = argparse.ArgumentParser(description="Go2 只读检查" if monitor else "Go2 高层控制")
     parser.add_argument("interface", help="连接 Go2 的网卡名")
     parser.set_defaults(capture=capture, monitor=monitor, drive=drive, speaker=speaker, vision=not drive and not monitor,
-                        trajectory=None, audio=None, look=False, dance=False, allow_forward=False)
+                        trajectory=None, audio=None, look=False, dance=False, allow_forward=False,
+                        gesture_clearance=False)
     add_web_options(parser)
     parser.add_argument("--models", type=Path, default=Path(__file__).resolve().parents[2] / "models")
     if monitor:
         parser.add_argument("--vision", action="store_true", help="要求完整视觉模型，关闭网页时仍检查视觉")
     elif capture:
-        parser.set_defaults(look=True)
+        parser.set_defaults(look=True, gesture_clearance=True)
     elif not drive:
         add_speaker_option(parser)
         parser.add_argument("--trajectory", type=Path, help="循环轨迹 CSV，默认原地")
-        parser.add_argument("--allow-forward", action="store_true",
-                            help="允许前跳和前扑手势执行，仅供成人在隔离场地使用")
-        parser.set_defaults(dance=True, look=True)
+        forward = parser.add_mutually_exclusive_group()
+        forward.add_argument("--no-forward", dest="allow_forward", action="store_false",
+                             help="前跳和前扑改为仅预览，默认允许执行")
+        forward.add_argument("--allow-forward", action="store_true", help=argparse.SUPPRESS)
+        parser.add_argument("--gesture-clearance", action="store_true",
+                            help="开启手势前方测距，默认关闭。可在主看板设置距离")
+        parser.set_defaults(dance=True, look=True, allow_forward=True)
         for name, description in (("look", "行人靠近时抬头"), ("dance", "手势触发舞蹈")):
             group = parser.add_mutually_exclusive_group()
             group.add_argument("--no-" + name, dest=name, action="store_false",

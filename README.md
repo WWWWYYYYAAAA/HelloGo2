@@ -50,6 +50,10 @@ Open the [dashboard](http://127.0.0.1:8080/) and face the camera alone. Hold one
 
 `capture.py` prints its temporary folder at startup. It keeps the latest 12 JPEGs per gesture, each paired with a JSON file containing the person box and hand landmarks.
 
-In gesture mode, Go2 looks up when someone approaches and levels out after two seconds without a person in view. Between actions, moving a stick immediately switches to manual control. Center the sticks and keep Go2 still for half a second to resume. Jump and pounce are preview-only by default.
+In gesture mode, Go2 looks up when someone approaches and levels out after two seconds without a person in view. Between actions, moving a stick immediately switches to manual control. Center the sticks and keep Go2 still for half a second to resume. Tap R2 alone during Dance 1 or Dance 2 to request a stop. Release it, lower your hands and wait for Go2 to stand still. This is not an emergency stop.
+
+**Jump and pounce are enabled by default. Gesture distance checks are off.** Clear the landing area first. For a classroom, start with `--no-forward --gesture-clearance`. Under **Gesture settings** on the main dashboard, adjust both switches and set the two distance thresholds in meters. Click **Apply settings**. Changes last until restart. Driving and route checks stay active.
+
+The web server listens on `127.0.0.1` by default. On a trusted private network, use `--lan` or `--host 0.0.0.0`. Anyone on that network can view the video. Changing gesture settings requires the gesture code printed in the terminal.
 
 Use `--no-look` or `--no-dance` with `main.py` to disable those actions. `--headless` closes the web interface only.

@@ -30,6 +30,22 @@ class StartupTests(unittest.TestCase):
         self.assertFalse(args.web)
         self.assertTrue(args.vision and args.look and args.dance)
 
+    def test_gesture_defaults_and_overrides(self):
+        self.assertTrue(self.options().allow_forward)
+        self.assertFalse(self.options().gesture_clearance)
+        self.assertTrue(self.options("--allow-forward").allow_forward)
+        args = self.options("--no-forward", "--gesture-clearance")
+        self.assertFalse(args.allow_forward)
+        self.assertTrue(args.gesture_clearance)
+        for mode in (dict(drive=True), dict(monitor=True), dict(capture=True)):
+            self.assertFalse(self.options(**mode).allow_forward)
+
+    def test_dashboard_binding(self):
+        self.assertEqual(self.options().host, "127.0.0.1")
+        self.assertEqual(self.options("--lan").host, "0.0.0.0")
+        self.assertEqual(self.options("--host", "0.0.0.0", monitor=True).host, "0.0.0.0")
+        self.assertEqual(self.options("--host", "192.168.123.99", drive=True).host, "192.168.123.99")
+
     def test_speaker_output(self):
         self.assertEqual(self.options().speaker_output, "builtin")
         self.assertEqual(self.options("--speaker", "external", "--headless").speaker_output, "external")

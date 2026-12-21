@@ -6,7 +6,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-from source.hellogo2.control import Controller, L1, ZERO
+from source.hellogo2.control import Controller, GestureSettings, L1, R2, ZERO
 from source.hellogo2.dashboard import telemetry
 from source.hellogo2.robot import Sensors, SportSession
 from source.hellogo2.vision import Scene
@@ -55,6 +55,33 @@ class Go2Inputs(unittest.TestCase):
             x = self.frame()
         self.assertTrue(x.pad.via_state and x.pad.linked)
         self.assertTrue(self.ctrl.interacting)
+
+    def test_linked_state_alone_can_interrupt_dance(self):
+        self.ctrl.dance = True
+        self.enter()
+        for _ in range(12):
+            self.frame(gesture="double_index")
+        self.sport.Dance2.assert_called_once()
+        self.sport.reset_mock()
+        self.frame(direct=True)
+        for _ in range(20):
+            self.frame(R2)
+        self.assertTrue(self.ctrl.dance_stopping)
+        for _ in range(14):
+            self.frame()
+        self.assertFalse(self.ctrl.dance_stopping)
+        self.assertTrue(self.ctrl.interacting)
+        self.assertEqual(self.sport.method_calls, [call.StopMove()])
+
+    def test_default_after_pose_waits_for_level_not_range(self):
+        self.ctrl.dance = True
+        self.pose_without_range()
+        for _ in range(12):
+            self.frame(code=1091, gesture="victory", distance=math.inf, pitch=-.075)
+        self.frame(gesture="victory", distance=math.inf, pitch=-.08)
+        self.sport.Dance1.assert_not_called()
+        self.frame(gesture="victory", distance=math.inf)
+        self.sport.Dance1.assert_called_once()
 
     def test_toggle_after_idle(self):
         self.enter()
@@ -137,6 +164,7 @@ class Go2Inputs(unittest.TestCase):
         self.assertFalse(self.ctrl.interacting)
 
     def test_range_has_fixed_expiry(self):
+        self.ctrl.configure(GestureSettings(gesture_clearance=True))
         self.enter()
         stamp = self.frame().range_stamp
         for _ in range(6):
@@ -151,6 +179,7 @@ class Go2Inputs(unittest.TestCase):
         self.assertEqual(self.ctrl.status, "原地等待行人")
 
     def test_near_distance_stops_immediately(self):
+        self.ctrl.configure(GestureSettings(gesture_clearance=True))
         self.enter()
         self.frame(distance=math.inf)
         for distance in (.60, .50, .45, .401):
@@ -167,6 +196,7 @@ class Go2Inputs(unittest.TestCase):
         self.assertEqual(self.ctrl.status, "测距缺失或无效")
 
     def test_enter_and_exit_while_blocked(self):
+        self.ctrl.configure(GestureSettings(gesture_clearance=True))
         say = self.ctrl.announce = Mock()
         self.ctrl.look = True
         self.frame(distance=.4)
@@ -190,6 +220,7 @@ class Go2Inputs(unittest.TestCase):
         say.assert_called_with("Gesture mode off.")
 
     def test_clearance_jitter_and_fresh_gesture(self):
+        self.ctrl.configure(GestureSettings(gesture_clearance=True))
         self.enter()
         say = self.ctrl.announce = Mock()
         self.ctrl.dance = True
@@ -319,6 +350,7 @@ class Go2Inputs(unittest.TestCase):
         self.assertEqual(self.sport.Pose.call_count, 2)
 
     def test_gesture_requires_new_range_after_pose(self):
+        self.ctrl.configure(GestureSettings(gesture_clearance=True))
         self.pose_without_range()
         for _ in range(12):
             self.frame(code=1091, gesture="palm", distance=math.inf, pitch=-.075)
@@ -333,6 +365,7 @@ class Go2Inputs(unittest.TestCase):
         self.assertTrue(self.ctrl.interacting)
 
     def test_no_replay_after_long_range_loss(self):
+        self.ctrl.configure(GestureSettings(gesture_clearance=True))
         self.pose_without_range()
         for _ in range(12):
             self.frame(code=1091, gesture="palm", distance=math.inf, pitch=-.075)
@@ -343,6 +376,7 @@ class Go2Inputs(unittest.TestCase):
         self.assertTrue(self.ctrl.interacting)
 
     def test_recheck_clearance_before_dance(self):
+        self.ctrl.configure(GestureSettings(gesture_clearance=True))
         self.ctrl.dance = True
         self.pose_without_range()
         for _ in range(12):
@@ -363,6 +397,7 @@ class Go2Inputs(unittest.TestCase):
         self.sport.Euler.assert_called_once_with(0., -.78, 0.)
 
     def test_stationary_mode_arms_without_range_and_waits_for_data(self):
+        self.ctrl.configure(GestureSettings(gesture_clearance=True))
         self.ctrl.look = True
         self.frame(distance=math.nan)
         for _ in range(25):

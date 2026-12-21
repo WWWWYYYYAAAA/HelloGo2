@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
-from source.hellogo2.control import Controller, Inputs, L1, MAX_SPEED, Pad, ZERO, load_route
+from source.hellogo2.control import Controller, GestureSettings, Inputs, L1, MAX_SPEED, Pad, ZERO, load_route
 from source.hellogo2.robot import Sensors, SportSession
 from source.hellogo2.vision import Scene, classify
 
@@ -175,6 +175,25 @@ class ControlTests(unittest.TestCase):
                 self.step(14, 0)
                 self.sport.Move.assert_called_once()
                 self.sport.SwitchJoystick.assert_called_once_with(False)
+
+    def test_route_keeps_its_own_threshold(self):
+        self.control.configure(GestureSettings(True, True, .1, .3))
+        self.arm()
+        self.step(12, 0)
+        self.step(13, 0, distance=.35)
+        self.assertFalse(self.control.blocked)
+        self.assertTrue(self.control.route_stopped)
+        self.assertEqual(self.sport.method_calls[-1], call.StopMove())
+
+    def test_route_range_loss_when_person_appears(self):
+        self.arm()
+        self.step(12, 0)
+        self.step(13, 0, person=True, distance=math.nan)
+        self.assertEqual(self.sport.method_calls[-1], call.StopMove())
+        for i in range(14, 60):
+            self.step(i, 0)
+        self.assertTrue(self.control.route_stopped)
+        self.sport.Move.assert_called_once()
 
     def test_drive_requires_clearance(self):
         self.control.drive = True

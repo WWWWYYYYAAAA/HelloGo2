@@ -6,7 +6,7 @@ import time
 from dataclasses import replace
 from threading import Lock
 
-from .control import Inputs, L1, Pad, ZERO
+from .control import Inputs, L1, R2, Pad, ZERO
 
 LOOK_PITCH = -0.78  # rad，与 deploy_robot_1Dec 的 Euler 请求一致
 
@@ -19,6 +19,14 @@ class Sensors:
         self.remote_tick = None
         self.require_remote = False
         self.last_other = -math.inf
+        self.last_r2 = -math.inf
+
+    def _record_keys(self, keys, now):
+        # 两次控制循环之间可能已经按下并松开。单独记 R2，不能覆盖混按记录。
+        if keys == R2:
+            self.last_r2 = now
+        elif keys & ~L1:
+            self.last_other = now
 
     def on_remote(self, msg):
         # 本机 Go2 关机时仍发布 LowState，但手柄字段全零，bit_flag 从 4 变为 36。
@@ -48,8 +56,8 @@ class Sensors:
                 self.remote = None
                 return
             now = time.monotonic()
-            if linked and keys & ~L1:
-                self.last_other = now
+            if linked:
+                self._record_keys(keys, now)
             self.remote = Pad(now, keys, *axes, via_state=True,
                               linked=linked)
 
@@ -58,8 +66,7 @@ class Sensors:
             old = self.latest.pad
             changes = old.changes + int(old.keys != msg.keys) if old else 0
             now = time.monotonic()
-            if msg.keys & ~L1:
-                self.last_other = now
+            self._record_keys(msg.keys, now)
             pad = Pad(now, msg.keys, msg.lx, msg.ly, msg.rx, msg.ry, changes)
             self.latest = replace(self.latest, pad=pad)
 
@@ -88,8 +95,8 @@ class Sensors:
             if remote and (not direct or now - direct.stamp > 0.30):
                 changes = direct.changes + int(direct.keys != remote.keys) if direct else 0
                 pad = replace(remote, changes=changes)
-            if pad and self.last_other > pad.last_other:
-                pad = replace(pad, last_other=self.last_other)
+            if pad:
+                pad = replace(pad, last_other=self.last_other, last_r2=self.last_r2)
             return replace(self.latest, scene=scene, pad=pad, remote=remote)
 
     def subscribe(self, stack):
@@ -109,7 +116,8 @@ class Sensors:
 
 
 class SportSession:
-    def __init__(self, sport, clock=time.monotonic, audio=None, *, action_client=None, worker=None):
+    def __init__(self, sport, clock=time.monotonic, audio=None, *, action_client=None, worker=None,
+                 stop_audio=None):
         self.sport = sport
         self.action_client = action_client if action_client is not None else sport
         self.worker = worker
@@ -121,6 +129,7 @@ class SportSession:
         self.tilted = False
         self.moving = False
         self.audio = audio
+        self.stop_audio = stop_audio
         self.command = "原厂手柄"
 
     def call(self, method, *args, client=None):
@@ -145,6 +154,19 @@ class SportSession:
             self.pose_started = None
             self.pose_until = self.clock() + 0.5
 
+    def interrupt_dance(self):
+        # 未派发的任务可以取消。已派发的动作必须由机器人端处理 StopMove。
+        if self.pending is not None and self.pending.cancel():
+            self.pending = None
+        code = self.sport.StopMove()
+        self.command = "StopMove" if not code else f"StopMove (RPC {code})"
+        if self.stop_audio:
+            try:
+                self.stop_audio()
+            except Exception as exc:
+                print(f"停止舞蹈录音失败，{exc}", flush=True)
+        return code
+
     def release(self):
         if not self.active:
             return
@@ -155,7 +177,13 @@ class SportSession:
                 self.stop()
         finally:
             # 即使停车 RPC 失败，也尝试归还手柄。
-            self.call("SwitchJoystick", True, client=self.action_client)
+            code = self.action_client.SwitchJoystick(True)
+            if code == 3104:
+                # 交还是真值设置，超时只补一次。不能把超时当作已交还。
+                print("交还手柄超时 (3104)，再次请求交还", flush=True)
+                code = self.sport.SwitchJoystick(True)
+            if code != 0:
+                raise RuntimeError(f"手柄交还未确认，SwitchJoystick(True) 返回 {code}，请检查原厂控制")
             self.active = False
             self.command = "原厂手柄"
 
@@ -218,9 +246,13 @@ class SportSession:
 
 
 def connect_sport(timeout=0.25):
+    from unitree_sdk2py.go2.sport.sport_api import SPORT_API_ID_STOPMOVE
     from unitree_sdk2py.go2.sport.sport_client import SportClient
 
     sport = SportClient()
     sport.SetTimeout(timeout)
     sport.Init()
+    # 固定版本 SDK2 默认注册为 0。MCF 将 priority=1 的停车请求单独处理，
+    # 避免普通 RPC 队列被等待舞蹈结束的请求占住。
+    sport._RegistApi(SPORT_API_ID_STOPMOVE, 1)
     return sport
