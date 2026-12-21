@@ -6,7 +6,7 @@ Show Go2 an open palm and it raises a paw. HelloGo2 connects the front camera, h
 
 ![Nine hand gestures and their Go2 actions, with person boxes and hand landmarks](docs/dashboard.png)
 
-*HelloGo2 processed these AI-generated examples offline. YOLOv8n drew the person boxes, and MediaPipe tracked 21 landmarks per hand. The labels show the actions mapped to each gesture.*
+*HelloGo2 recognized these AI-generated gestures offline. The top-left label shows the gesture. YOLOv8n supplies the person box and detection confidence. MediaPipe tracks 21 landmarks per hand. The Go2 action appears at bottom right.*
 
 ## Try it
 
