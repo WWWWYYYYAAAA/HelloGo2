@@ -205,14 +205,16 @@ class SportSession:
     def action(self, name):
         if self.pending is not None:
             raise RuntimeError("已有动作等待回执")
-        if self.audio:
-            self.audio(name)
+        # 手柄面板上的 Love 对应 SDK2 的 Heart，保留原录音名。
+        method = "Heart" if name == "Love" else name
+        if self.audio and method in ("Hello", "Heart", "Dance1", "Dance2"):
+            self.audio(method)
         if self.worker is None:
-            self.call(name)
+            self.call(method)
         else:
             self.action_name = name
-            self.pending = self.worker.submit(getattr(self.action_client, name))
-            self.command = name
+            self.pending = self.worker.submit(getattr(self.action_client, method))
+        self.command = name
 
 
 def connect_sport(timeout=0.25):

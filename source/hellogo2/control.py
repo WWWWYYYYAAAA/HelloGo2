@@ -18,8 +18,25 @@ MIN_CLEARANCE = 0.40  # m
 MAX_SPEED = 0.25  # m/s
 MAX_YAW = 0.6     # rad/s
 ZERO = (0.0, 0.0, 0.0)
-ACTIONS = {"palm": ("Hello", 5), "heart": ("Heart", 7),
-           "victory": ("Dance1", 20), "double_index": ("Dance2", 35)}
+ACTIONS = {
+    "two_palms": ("Stretch", 7), "palm": ("Hello", 5),
+    "heart": ("Love", 9), "two_fists": ("Scrape", 8),
+    "thumbs_up": ("FrontJump", 5), "fist": ("Sit", 5),
+    "thumbs_down": ("FrontPounce", 5),
+    "victory": ("Dance1", 20), "double_index": ("Dance2", 35),
+}
+FORWARD = ("thumbs_up", "thumbs_down")
+
+
+def forward_clear(inputs, now):
+    """画面正中有人、多目标、测距或姿态不明确时，不发前跳和前扑。"""
+    scene = inputs.scene
+    if not (scene and scene.person and len(scene.boxes) == 1 and inputs.still
+            and inputs.has_range(now) and inputs.distance > 3
+            and len(inputs.attitude) == 2 and all(abs(a) <= .05 for a in inputs.attitude)):
+        return False
+    x, _, width, _, _ = scene.boxes[0]
+    return x + width <= .35 or x >= .65
 
 
 def load_route(path):
@@ -144,12 +161,14 @@ class Inputs:
 class Controller:
     """每次 tick 只处理最新状态，SDK 调用交给 session。"""
 
-    def __init__(self, session, route, *, drive=False, dance=False, look=False, announce=None):
+    def __init__(self, session, route, *, drive=False, dance=False, look=False, announce=None,
+                 allow_forward=False):
         self.session = session
         self.route = route
         self.travels = any(v != ZERO for v, _ in route)
         self.drive = drive
         self.dance = dance
+        self.allow_forward = allow_forward
         self.look = look
         self.announce = announce
         self.interacting = False
@@ -258,7 +277,8 @@ class Controller:
         pending = self.session.action_pending()
         busy = (pending or now < self.lock_until
                 or (self.session.active and self.action == "Hello" and inputs.error == 1006))
-        if not busy:
+        seated = not busy and self.action == "Sit" and self.session.active
+        if not busy and not seated:
             self.action = ""
         expected = None
         if self.manual_override and inputs.error in (1005, 1015):
@@ -269,6 +289,8 @@ class Controller:
                 expected = POSE
             elif busy and self.action == "Hello":
                 expected = 1006
+            elif busy and self.action == "Sit":
+                expected = 1007
             elif self.session.moving:
                 expected = 1005
         self.expected = expected
@@ -307,7 +329,7 @@ class Controller:
                 and self.ready and pad.keys == 0 and pad.last_other < self.acquired_at):
             if pad.centered:
                 self.wait_for_center = False
-            elif busy or self.wait_for_center:
+            elif busy or seated or self.wait_for_center:
                 # 动作中推杆不移交，也不把这次偏转延迟到动作结束后执行。
                 self.wait_for_center = True
                 self.status = "等待动作完成" if busy else "请回中摇杆后再操作"
@@ -337,6 +359,10 @@ class Controller:
             self._cancel(fault or "控制循环超时")
             return
 
+        if seated:
+            # 不在坐姿下恢复轨迹或自动起立。照常等遥控器回中才交还。
+            self._cancel("坐下后交还手柄，请手动恢复站姿")
+            return
         if not self.session.active:
             if pad.keys == 0 and pad.centered:
                 self.hold_since = None
@@ -591,7 +617,13 @@ class Controller:
         if not self.gesture:
             self.responded = False
             return
-        if self.responded or scene.stamp - self.gesture_since < 0.4:
+        if self.responded:
+            return
+        forward = self.gesture in FORWARD
+        if forward and not self.allow_forward:
+            self.status = "已识别前跳或前扑，仅预览"
+            return
+        if scene.stamp - self.gesture_since < (1.2 if forward else 0.4):
             return
         action, seconds = ACTIONS[self.gesture]
         if action.startswith("Dance") and not self.dance:
@@ -603,6 +635,10 @@ class Controller:
             self.status = "回正并确认测距"
             return
         self.session.level()
+        if forward and not forward_clear(inputs, now):
+            self.responded = True
+            self.status = "前跳或前扑条件未满足，请放下手"
+            return
         self._perform(action, seconds, now)
 
     def _confirm_gesture(self, inputs, now):
@@ -619,6 +655,10 @@ class Controller:
             self.status = "回正并确认测距"
             return
         self.pending_gesture = None
+        if gesture in FORWARD and (scene.gesture != gesture or not forward_clear(inputs, now)):
+            self.responded = True
+            self.status = "前跳或前扑条件未满足，请放下手"
+            return
         # 标志在抬头时已确认。回正改变取景，不要求再识别一次同一手势。
         if (not (scene.person or scene.boxes) or scene.gesture not in ("", gesture)
                 or (self.blocked and gesture != "palm")):

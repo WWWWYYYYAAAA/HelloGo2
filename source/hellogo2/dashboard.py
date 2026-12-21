@@ -59,6 +59,8 @@ def telemetry(inputs, status, command, interface, after="", expected=None):
                       near=scene.person, gesture=scene.gesture)
         if after != camera["stamp"]:
             camera["image"] = base64.b64encode(scene.jpeg).decode("ascii")
+            if scene.has_gestures and not scene.held:
+                camera["hand_landmarks"] = scene.hand_landmarks
         state["camera"] = camera
     return state
 
@@ -166,7 +168,8 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/guide":
             inputs, status, _, interface = self.server.latest
             data = dict(interface=interface, status=status, program=self.server.program,
-                        dance=self.server.dance, interacting=self.server.interacting, sport=None)
+                        dance=self.server.dance, allow_forward=self.server.allow_forward,
+                        interacting=self.server.interacting, sport=None)
             scene = inputs.scene
             data["streaming"] = bool(scene and not scene.held and time.monotonic() - scene.stamp <= 0.75 and scene.jpeg)
             if time.monotonic() - inputs.sport_stamp <= 0.5:
@@ -199,7 +202,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def serve(host, port, interface, initial, program="monitor", dance=False, *, speaker=None):
+def serve(host, port, interface, initial, program="monitor", dance=False, *, speaker=None,
+          allow_forward=False):
     with ThreadingHTTPServer((host, port), Handler) as server:
         server.page = HTML.read_bytes()
         if program == "vision":
@@ -223,6 +227,7 @@ def serve(host, port, interface, initial, program="monitor", dance=False, *, spe
         server.interacting = False
         server.expected = None
         server.dance = dance
+        server.allow_forward = allow_forward
         server.latest = (initial, "等待数据", "只读", interface)
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()

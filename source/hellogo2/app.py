@@ -95,7 +95,7 @@ def run(args):
             program = "monitor" if args.monitor else "drive" if args.drive else "main"
             web = stack.enter_context(serve(args.host, args.port, args.interface,
                                             sensors.snapshot(None), program, args.dance,
-                                            speaker=output))
+                                            speaker=output, allow_forward=args.allow_forward))
         # 驾驶和基本监测的网页可以只预览视频，无需额外安装手势模型。
         camera = None
         if args.vision or args.web:
@@ -111,7 +111,7 @@ def run(args):
             session = SportSession(connect_sport(), audio=play, worker=worker,
                                    action_client=connect_sport(timeout=10.0) if worker else None)
             controller = Controller(session, route, drive=args.drive, dance=args.dance,
-                                    look=args.look, announce=announce)
+                                    look=args.look, announce=announce, allow_forward=args.allow_forward)
             stack.callback(controller.close)
             if not args.drive:
                 print(f"抬头{'开启' if args.look else '关闭'}，舞蹈{'开启' if args.dance else '关闭'}。")
@@ -159,7 +159,7 @@ def start(*, monitor=False, drive=False, speaker=None):
     parser = argparse.ArgumentParser(description="Go2 只读检查" if monitor else "Go2 高层控制")
     parser.add_argument("interface", help="连接 Go2 的网卡名")
     parser.set_defaults(monitor=monitor, drive=drive, speaker=speaker, vision=not drive and not monitor,
-                        trajectory=None, audio=None, look=False, dance=False)
+                        trajectory=None, audio=None, look=False, dance=False, allow_forward=False)
     add_web_options(parser)
     parser.add_argument("--models", type=Path, default=Path(__file__).resolve().parents[2] / "models")
     if monitor:
@@ -167,6 +167,8 @@ def start(*, monitor=False, drive=False, speaker=None):
     elif not drive:
         add_speaker_option(parser)
         parser.add_argument("--trajectory", type=Path, help="循环轨迹 CSV，默认原地")
+        parser.add_argument("--allow-forward", action="store_true",
+                            help="允许前跳和前扑手势执行，仅供成人在隔离场地使用")
         parser.set_defaults(dance=True, look=True)
         for name, description in (("look", "行人靠近时抬头"), ("dance", "手势触发舞蹈")):
             group = parser.add_mutually_exclusive_group()

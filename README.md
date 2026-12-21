@@ -31,9 +31,11 @@ bash third_party/install.sh
 | 检查手柄、前方距离和运动服务 | `python3 scripts/monitor.py eth0` |
 | 打开[只读看板](http://127.0.0.1:8080)，查看 YOLO、手柄和 Go2 状态 | `python3 scripts/web.py eth0` |
 | 用手柄低速驾驶 | `python3 scripts/drive.py eth0` |
-| 原地互动，含抬头、打招呼、比心和舞蹈 | `python3 scripts/main.py eth0` |
+| 手势互动，含伸懒腰、握手、Love、作揖、坐下和舞蹈 | `python3 scripts/main.py eth0` |
 
 网页启动后打开 [127.0.0.1:8080](http://127.0.0.1:8080/)。首次打开默认英文。右上角可切换 **English、简体中文、繁體中文**，浏览器会记住选择。[交互指南](http://127.0.0.1:8080/guide)介绍手柄接管、停车和手势。
+
+完整看板默认叠加 **MediaPipe 手部骨架**，点击相机右上角的 MediaPipe 可隐藏或显示。先用 `python3 scripts/web.py eth0` 对照[九种手势](docs/guide.md#互动和轨迹)练习，不发送动作请求。前跳与前扑默认只预览。
 
 只测相机与 YOLO 时可用 `bash third_party/install.sh --yolo` 安装。只需要 DDS 时用 `bash third_party/install.sh --dds-only`，支持 x86_64 和 ARM64。
 

@@ -20,12 +20,17 @@ class Scene:
     has_yolo: bool = True
     has_gestures: bool = True
     held: bool = False
+    hand_landmarks: tuple = ()  # 每只手 21 个点，坐标相对于完整相机画面
 
 
 def classify(hands, labels):
+    if len(hands) != len(labels):
+        return ""
     if len(hands) == 2:
         if labels == ["Pointing_Up", "Pointing_Up"]:
             return "double_index"
+        if any(len(hand) != 21 for hand in hands):
+            return ""
         # 双手比心：拇指相接，两食指尖在拇指上方相接，手腕分开。
         left, right = hands
 
@@ -36,9 +41,17 @@ def classify(hands, labels):
         if (gap(0) > size > 0 and max(gap(4), gap(8)) < 0.65 * size
                 and all(h[4].y - h[8].y > 0.4 * size for h in hands)):
             return "heart"
+        if labels[0] == labels[1] and size > 0:
+            if labels[0] == "Closed_Fist":
+                return "two_fists"
+            # 双掌和双拇指要求双手分开，避免把一只手的重复检测当成指令。
+            if gap(0) > 1.5 * size:
+                return {"Open_Palm": "two_palms", "Thumb_Up": "thumbs_up",
+                        "Thumb_Down": "thumbs_down"}.get(labels[0], "")
         return ""  # 两手表达不同指令时不猜测
     if len(hands) == 1:
-        return {"Open_Palm": "palm", "Victory": "victory"}.get(labels[0], "")
+        return {"Open_Palm": "palm", "Victory": "victory",
+                "Closed_Fist": "fist"}.get(labels[0], "")
     return ""
 
 
@@ -114,7 +127,16 @@ class Detector:
         image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=rgb)
         result = self.hands.recognize(image)
         labels = [g[0].category_name if g and g[0].score >= 0.65 else "" for g in result.gestures]
-        return replace(scene, gesture=classify(result.hand_landmarks, labels))
+        # MediaPipe 看到的是行人框裁出的图。叠加到网页前还原偏移和缩放，
+        # 手势判定仍使用模型输出的原始坐标。
+        landmarks = tuple(
+            tuple(((x + pt.x * w) / width, (y + pt.y * h) / height) for pt in hand)
+            for hand in result.hand_landmarks
+            if len(hand) == 21 and all(math.isfinite(pt.x) and math.isfinite(pt.y) for pt in hand)
+        )
+        # 一只手的数据损坏时，不能把双手指令误判为单手指令。
+        gesture = classify(result.hand_landmarks, labels) if len(landmarks) == len(result.hand_landmarks) else ""
+        return replace(scene, gesture=gesture, hand_landmarks=landmarks)
 
 
 def decode(data):

@@ -30,13 +30,20 @@ main{display:grid;grid-template-columns:minmax(0,2.08fr) minmax(325px,1fr);gap:2
 article{background:white;border-radius:24px;padding:23px 24px;box-shadow:0 3px 16px #1a244209}
 .camera{display:flex;flex-direction:column;min-width:0}
 .chip{border-radius:8px;background:#eaf4ff;color:#0067d9;padding:5px 9px;font-weight:600;font-size:12px}
+.camera-title{flex-wrap:wrap;gap:8px}
+.models{gap:6px;margin-left:auto}
+#skeletonToggle{display:flex;align-items:center;gap:5px;border:0;cursor:pointer;background:#f0f1f4;color:#646571}
+#skeletonToggle svg{width:15px;height:15px}
+#skeletonToggle[aria-pressed=true]{background:#dff8f1;color:#006b59}
+#skeletonToggle:hover{box-shadow:inset 0 0 0 1px currentColor}
 #screen{flex:1;position:relative;overflow:hidden;min-height:350px;background:#101117;border-radius:16px;margin:19px 0;color:#fff}
 #screen:fullscreen{border-radius:0}
 #feed,#waiting{position:absolute;inset:0;display:grid;place-items:center}
 #waiting{align-content:center;gap:12px;color:#c3c4c9;font-size:15px}
 #waiting svg{width:40px;height:40px;color:#777984}
 #picture{position:absolute}
-#image,#boxes{display:block;width:100%;height:100%;position:absolute}
+#image,#boxes,#hands{display:block;width:100%;height:100%;position:absolute}
+#hands{pointer-events:none}
 .box{position:absolute;border:2.5px solid #0084ff;border-radius:6px;box-shadow:0 0 0 1px #fff5}
 .box span{position:absolute;left:-2px;top:-2px;background:#007aff;padding:3px 8px;border-radius:5px 0 6px;color:#fff;font-size:12px;white-space:nowrap;font-weight:600}
 #fps,#expand{position:absolute;border:none;border-radius:10px;background:#1118;backdrop-filter:blur(10px);color:#fff;bottom:14px}
@@ -44,6 +51,7 @@ article{background:white;border-radius:24px;padding:23px 24px;box-shadow:0 3px 1
 #expand{cursor:pointer;right:14px;padding:8px;display:grid;place-items:center}
 #expand:hover{background:var(--blue)}
 #expand svg{width:18px;height:18px}
+#gestureAction{color:#007864;font-weight:600}
 .info{gap:10px;padding:1px 0}
 .info div{flex:1}
 .info div+div{padding-left:7%;border-left:1px solid var(--line)}
@@ -69,7 +77,7 @@ main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-
 .tabs{display:flex;gap:4px;background:#f1f1f4;border-radius:12px;padding:4px}
 .tabs a{padding:7px 20px;color:#515158;font-size:14px;text-decoration:none;border-radius:9px}
 .tabs a[aria-current]{color:#0069e2;font-weight:600;background:white;box-shadow:0 1px 5px #0001}
-.guide-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;line-height:1.65}
+.guide-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:20px;line-height:1.65;align-items:start}
 .guide-grid article{min-width:0}
 .guide-grid p{color:#595960;margin-top:6px}
 .guide-grid h2{margin-bottom:14px}
@@ -84,18 +92,25 @@ main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-
 #guide .reading{margin-top:12px;padding-top:12px}
 #guide .reading span:last-child{color:#006ae3;font-weight:600;text-align:right}
 #guide code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
-#guide .gestures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#guide .gestures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:520px),(min-width:761px) and (max-width:980px){
+ #guide .gestures{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gestures figure:first-child{grid-column:1/-1}
+}
 .gestures figure{margin:0;border-radius:16px;text-align:center;padding:12px 9px 14px;background:var(--tint)}
 .gestures .palm{--accent:#0068db;--tint:#edf5ff}
 .gestures .heart{--accent:#d72257;--tint:#fff0f4}
 .gestures .victory{--accent:#7040cf;--tint:#f4efff}
 .gestures .double-index{--accent:#007f70;--tint:#e7faf6}
+.gestures .stretch{--accent:#02788a;--tint:#e4f7fb}
+.gestures .fist,.gestures .greet{--accent:#4850b5;--tint:#eff0ff}
+.gestures .forward{--accent:#ac5104;--tint:#fff2df}
 .gestures svg{display:block;width:100%;max-width:168px;height:auto;margin:0 auto 5px;fill:white;stroke:var(--accent);stroke-width:3}
 .gestures .detail{fill:none;stroke-width:2.2}
 .gestures .accent{fill:var(--accent);stroke:none}
 .gestures figcaption{font-size:13px;line-height:1.45;color:#42424a;text-wrap:balance}
 .gestures strong{display:block;color:var(--accent);font-size:16px;margin-bottom:3px}
-#guide #danceNote{margin-top:14px}
+#guide #danceNote,#guide #forwardNote{margin-top:12px;font-size:13px}
 #guide .commands{grid-column:1/-1}
 #guide .commands div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #guide .commands span{background:var(--bg);border-radius:12px;padding:13px 16px}
@@ -183,14 +198,25 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
    <article>
     <h2><span data-i18n="gestures">手势与动作</span></h2>
     <div class="gestures">
-     <figure class="palm">
+     <figure class="stretch" data-gesture="two_palms">
       <svg viewBox="0 0 160 100" aria-hidden="true">
-       <path d="M66 91c-1-7-5-10-10-16L36 51c-5-7 3-13 10-8l13 12-9-30c-2.7-9 8.4-12 11-4l8 23-1-30c-.4-9 11.4-9 12-.5l2 28 5-24c2-9 13-6 11 2.5l-4 25 9-17c4-8 14-3 10 5l-9 23c-1 14-2 20-9 28l-1 7Z"/>
-       <path class="detail" d="M59 55c11-3 20 3 22 14M68 53c8-5 18-5 25-1M72 82h17M35 32l-5-7m9-4-2-6m82 4 5-6m1 16 8-4"/>
+       <use href="#open-hand" transform="translate(93 13) scale(-.72 .8)"/>
+       <use href="#open-hand" transform="translate(67 13) scale(.72 .8)"/>
+       <path class="detail" d="M67 14H42l6-6m-6 6 6 6M93 14h25l-6-6m6 6-6 6"/>
       </svg>
-      <figcaption><strong data-i18n="hello">打招呼</strong><span data-i18n="openPalm">单手张开，掌心向前</span></figcaption>
+      <figcaption><strong data-i18n="stretch">伸懒腰</strong><span data-i18n="spreadHands">双掌张开，向两侧分开</span></figcaption>
      </figure>
-     <figure class="heart">
+     <figure class="palm" data-gesture="palm">
+      <svg viewBox="0 0 160 100" aria-hidden="true">
+       <g id="open-hand">
+       <path d="M66 91c-1-7-5-10-10-16L36 51c-5-7 3-13 10-8l13 12-9-30c-2.7-9 8.4-12 11-4l8 23-1-30c-.4-9 11.4-9 12-.5l2 28 5-24c2-9 13-6 11 2.5l-4 25 9-17c4-8 14-3 10 5l-9 23c-1 14-2 20-9 28l-1 7Z"/>
+       <path class="detail" d="M59 55c11-3 20 3 22 14M68 53c8-5 18-5 25-1M72 82h17"/>
+       </g>
+       <path class="detail" d="M35 32l-5-7m9-4-2-6m82 4 5-6m1 16 8-4"/>
+      </svg>
+      <figcaption><strong data-i18n="shakeHands">握手</strong><span data-i18n="openPalm">单手张开，掌心向前</span></figcaption>
+     </figure>
+     <figure class="heart" data-gesture="heart">
       <svg viewBox="0 0 160 100" aria-hidden="true">
        <g id="heart-hand">
         <path d="M13 65l12-12 5-18c1-5 5-9 10-12l14-8c6-3 11-2 16 2l9 10c4 6-2 13-8 9l-10-8-9 5c-7 5-8 12-2 19 5 6 14 11 26 18 7 4 4 13-4 12L47 75c-6-2-11 1-16 5l-3 3Z"/>
@@ -199,9 +225,43 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
        <use href="#heart-hand" transform="translate(160 0) scale(-1 1)"/>
        <path class="accent" d="M80 61C76 58 67 53 67 47c0-7 9-10 13-4 4-6 13-3 13 4 0 6-9 11-13 14Z"/>
       </svg>
-      <figcaption><strong data-i18n="heart">比心</strong><span data-i18n="makeHeart">双手拇指和食指围成心形</span></figcaption>
+      <figcaption><strong data-i18n="love">Love</strong><span data-i18n="makeHeart">双手拇指和食指围成心形</span></figcaption>
      </figure>
-     <figure class="victory">
+     <figure class="greet" data-gesture="two_fists">
+      <svg viewBox="0 0 160 100" aria-hidden="true">
+       <use href="#closed-hand" transform="translate(108 7) scale(-.83 .9)"/>
+       <use href="#closed-hand" transform="translate(52 7) scale(.83 .9)"/>
+      </svg>
+      <figcaption><strong data-i18n="greet">作揖问好</strong><span data-i18n="makeFists">胸前并排举起双拳</span></figcaption>
+     </figure>
+     <figure class="forward" data-gesture="thumbs_up">
+      <svg viewBox="0 0 160 100" aria-hidden="true">
+       <g id="thumbs">
+        <g id="thumb">
+         <path d="M10 51h13l15-20c3-4 4-10 4-17 1-7 10-6 12 2 2 9-1 18-4 25h17c8 0 10 8 5 12 5 4 3 10-2 12 4 5 1 10-3 11 2 6-2 10-8 10H40l-17-5H10Z"/>
+         <path class="detail" d="M23 51v30M72 53H60m10 12H58m9 11H56"/>
+        </g>
+        <use href="#thumb" transform="translate(160 0) scale(-1 1)"/>
+       </g>
+      </svg>
+      <figcaption><strong data-i18n="jumpForward">前跳</strong><span data-i18n="thumbsUp">双手竖起大拇指</span></figcaption>
+     </figure>
+     <figure class="fist" data-gesture="fist">
+      <svg viewBox="0 0 160 100" aria-hidden="true">
+       <g id="closed-hand">
+        <path d="M57 89v-9C48 73 44 64 44 54V40c0-9 9-12 15-7v-5c0-9 11-12 16-5 3-10 15-9 17 0 6-5 15-1 15 7v10c9 3 10 11 6 21-2 7-7 13-12 18v10Z"/>
+        <path d="M59 33v13c0 9 16 10 16-1V23m0 22c0 10 17 10 17-1V23m0 21c0 7 11 8 15 2v-6M44 49c2 8 15 7 15-3"/>
+        <path d="M113 59c4-12 0-18-7-18H79c-11 0-11 12-2 14l15 2c-7 4-10 9-10 14"/>
+        <path class="detail" d="M65 80h26"/>
+       </g>
+      </svg>
+      <figcaption><strong data-i18n="sitDown">坐下</strong><span data-i18n="makeFist">举起单拳，像握着零食</span></figcaption>
+     </figure>
+     <figure class="forward" data-gesture="thumbs_down">
+      <svg viewBox="0 0 160 100" aria-hidden="true"><use href="#thumbs" transform="translate(0 100) scale(1 -1)"/></svg>
+      <figcaption><strong data-i18n="pounce">前扑</strong><span data-i18n="thumbsDown">双手拇指同时朝下</span></figcaption>
+     </figure>
+     <figure class="victory" data-gesture="victory">
       <svg viewBox="0 0 160 100" aria-hidden="true">
        <path d="M66 91c-1-8-8-12-11-20-3-7-1-13 4-19L45 20c-4-9 7-14 12-6l18 31 13-33c4-9 16-4 12 5L89 49c5-6 14-3 14 5 6-3 13 2 11 9l-3 10c-2 7-9 10-10 18Z"/>
        <path d="M103 54l-4 10c-3 8-14 4-12-4l3-12M114 63l-3 8c-3 7-14 3-12-4l1-4"/>
@@ -210,7 +270,7 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
       </svg>
       <figcaption><strong data-i18n="dance1">舞蹈一</strong><span data-i18n="makeV">单手比 V</span></figcaption>
      </figure>
-     <figure class="double-index">
+     <figure class="double-index" data-gesture="double_index">
       <svg viewBox="0 0 160 100" aria-hidden="true">
        <g id="point-hand">
         <path d="M28 91l-1-8c-6-6-10-10-10-18v-9c0-5 4-8 9-6v-3c0-5 6-9 11-5 1-6 7-8 12-5V15c0-9 13-9 13 0v34c6-1 10 4 10 10v9c0 8-7 13-9 17l-1 6Z"/>
@@ -223,6 +283,7 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
       <figcaption><strong data-i18n="dance2">舞蹈二</strong><span data-i18n="pointUp">双手食指同时向上</span></figcaption>
      </figure>
     </div>
+    <p id="forwardNote" data-i18n="forwardOff"></p>
     <p id="danceNote" data-i18n="danceOff">正在检查舞蹈设置。</p>
    </article>
    <article>
@@ -249,14 +310,22 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
 <header><h1 data-i18n="vision" hidden></h1><p id="status" data-i18n="waitingDevice">等待设备数据</p></header>
 <main>
  <article class="camera">
-  <div class="spread"><h2><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg><span data-i18n="camera">前置相机</span></h2><span id="yoloBadge" class="chip">YOLOv8n</span></div>
+  <div class="spread camera-title">
+   <h2><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg><span data-i18n="camera">前置相机</span></h2>
+   <div class="row models">
+    <span id="yoloBadge" class="chip">YOLOv8n</span>
+    <button type="button" id="skeletonToggle" class="chip" aria-pressed="true" hidden>
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16l5-9 7 8M10 10l-5-2"/><circle cx="5" cy="18" r="2.5"/><circle cx="12" cy="5" r="2.5"/><circle cx="19" cy="17" r="2.5"/><circle cx="4" cy="7" r="1.8"/></svg>MediaPipe
+    </button>
+   </div>
+  </div>
   <div id="screen">
    <div id="waiting"><svg viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4"/><circle cx="12" cy="12" r="4"/></svg><span data-i18n="cameraWaiting">等待相机画面</span></div>
-   <div id="feed" hidden><div id="picture"><img id="image" alt="Go2 前置相机实时画面"><div id="boxes"></div></div></div>
+   <div id="feed" hidden><div id="picture"><img id="image" alt="Go2 前置相机实时画面"><div id="boxes"></div><canvas id="hands" aria-hidden="true"></canvas></div></div>
    <span id="fps" hidden></span>
    <button id="expand" title="切换全屏" aria-label="切换全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
   </div>
-  <div class="info"><div><small data-i18n="count">检测人数</small><b id="people">—</b></div><div><small data-i18n="proximity">行人判定</small><b id="near">—</b></div><div><small id="resultLabel" data-i18n="gesture">识别手势</small><b id="gesture">—</b></div></div>
+  <div class="info"><div><small data-i18n="count">检测人数</small><b id="people">—</b></div><div><small data-i18n="proximity">行人判定</small><b id="near">—</b></div><div><small id="resultLabel" data-i18n="gesture">识别手势</small><b id="gesture">—</b><small id="gestureAction" hidden></small></div></div>
  </article>
  <aside>
   <article>
@@ -352,6 +421,8 @@ function setLanguage(language){
  $('expand').title=t('fullscreen');
  $('expand').setAttribute('aria-label',t('fullscreen'));
  $('image').alt=t('imageAlt');
+ $('skeletonToggle').title=t('handOverlay');
+ $('skeletonToggle').setAttribute('aria-label','MediaPipe · '+t('handOverlay'));
  $('speakerOutput').setAttribute('aria-label',t('speakerOutput'));
  tickClock();
  for(const label of document.querySelectorAll('.box span')){
@@ -368,6 +439,42 @@ window.addEventListener('storage',event=>{
  if(event.key===languageKey)setLanguage(event.newValue);
 });
 let stamp = '';
+const handPaths=[[0,5,9,13,17,0],[0,1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
+$('skeletonToggle').onclick=()=>{
+ const button=$('skeletonToggle');
+ const show=button.getAttribute('aria-pressed')!=='true';
+ button.setAttribute('aria-pressed',String(show));
+ $('hands').hidden=!show;
+};
+function drawHands(hands){
+ const canvas=$('hands'),img=$('image'),ctx=canvas.getContext('2d');
+ if(canvas.width!==img.naturalWidth)canvas.width=img.naturalWidth;
+ if(canvas.height!==img.naturalHeight)canvas.height=img.naturalHeight;
+ const {width,height}=canvas;
+ ctx.clearRect(0,0,width,height);
+ ctx.lineCap=ctx.lineJoin='round';
+ for(const hand of hands){
+  if(hand.length!==21)continue;
+  const p=hand.map(([x,y])=>[x*width,y*height]);
+  const palm=Math.hypot(p[0][0]-p[9][0],p[0][1]-p[9][1]);
+  const unit=Math.max(width/760,Math.min(width/420,palm/34));
+  ctx.beginPath();
+  for(const [start,...rest] of handPaths){
+   ctx.moveTo(...p[start]);
+   for(const i of rest)ctx.lineTo(...p[i]);
+  }
+  ctx.strokeStyle='#092731bb';ctx.lineWidth=4*unit;ctx.stroke();
+  ctx.strokeStyle='#43ffcb';ctx.lineWidth=2*unit;ctx.stroke();
+  ctx.strokeStyle='#103234';ctx.lineWidth=unit;
+  p.forEach(([x,y],i)=>{
+   const tip=i>0 && i%4===0;
+   ctx.beginPath();
+   ctx.arc(x,y,(tip?3.25:2.25)*unit,0,Math.PI*2);
+   ctx.fillStyle=tip?'#ffcf4b':'#fff';
+   ctx.fill();ctx.stroke();
+  });
+ }
+}
 function fit(){
  const img=$('image'), screen=$('screen');
  if(!img.naturalWidth)return;
@@ -377,22 +484,31 @@ function fit(){
 new ResizeObserver(fit).observe($('screen'));
 $('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('screen').requestFullscreen();
 $('expand').hidden=!document.fullscreenEnabled;
+const gestureNames=Object.fromEntries([...document.querySelectorAll('[data-gesture]')].map(
+ card=>[card.dataset.gesture,card.querySelector('strong').dataset.i18n]));
 function camera(c){
  $('feed').hidden=$('fps').hidden=!c;
  $('waiting').hidden=!!c;
  $('yoloBadge').hidden=c?.has_yolo===false;
+ $('skeletonToggle').hidden=!c?.has_gestures || vision;
+ if(!c || c.held || !c.has_gestures)$('hands').width=0;
  const detected=c && c.has_yolo!==false;
  put('people',detected ? c.boxes.length+(localeIndex===2?'':' 人'):null);
  put('near',detected ? (t(c.near?'near':'clear')):null);
  $('near').style.color=c?.near?'#c96100':'';
  put('gesture',!c?null:vision?Math.round(c.inference_ms)+' ms':c.has_gestures===false?t('unavailable'):t(c.gesture||'none'));
+ const action=c?.has_gestures && !c.held && gestureNames[c.gesture];
+ $('gestureAction').hidden=!action;
+ if(action)put('gestureAction','→ '+t(action));
  if(!c){stamp='';return}
  put('fps',c.held?t('lastFrame'):c.fps.toFixed(1)+' FPS');
  if(!c.image)return;
  stamp=c.stamp;
  const img=$('image');
  img.onload=()=>{
+  if(stamp!==c.stamp)return;
   fit();
+  if(!latest.camera?.held && c.has_gestures)drawHands(c.hand_landmarks||[]);
   $('boxes').replaceChildren();
   for(const [x,y,w,h,p] of c.boxes){
    const box=document.createElement('div'), label=document.createElement('span');
@@ -427,6 +543,7 @@ function update(d){
   put('guideStatus',status);
   put('program',t(d.program?'program_'+d.program:'noService'));
   put('danceNote',t(d.dance?'danceOn':'danceOff'));
+  put('forwardNote',t(d.allow_forward?'forwardOn':'forwardOff'));
   return;
  }
  put('status',vision&&!live&&d.status==='数据正常'?t('cameraWaiting'):status);
@@ -504,7 +621,7 @@ async function setupSpeaker(){
   displayVolume(config.output?config.level:20);
   $('volumeHint').dataset.i18n=builtin?'builtinVolumeHint':'volumeHint';
   $('volumeHint').textContent=t($('volumeHint').dataset.i18n);
-  if(!$('clip').options.length)for(const name of config.clips)$('clip').add(new Option(name,name));
+  if(!$('clip').options.length)for(const name of config.clips)$('clip').add(new Option(name==='Heart'?'Love':name,name));
   enablePlayback(true);
   $('volume').disabled=$('mute').disabled=false;
  }catch{speakerFeedback('speakerUnavailable','error')}

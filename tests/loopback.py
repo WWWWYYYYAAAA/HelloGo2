@@ -118,9 +118,16 @@ def test_loopback(stack):
         session.release()
     assert [r[0] for r in requests] == [1027, 1003, 1016, 1003, 1027], requests
     assert clips == ["Hello"], clips
-    for name in ("Heart", "Dance1", "Dance2"):
-        play(name).result(timeout=1)
-        time.sleep(.05)
+    # 仅发往上面的回环模拟服务，核对各手势对应的真实 SDK2 方法和编号。
+    requests.clear()
+    for name in ("Stretch", "Love", "Scrape", "FrontJump", "Sit", "FrontPounce", "Dance1", "Dance2"):
+        session.action(name)
+        assert session.pending.result(timeout=2) == 0
+        assert not session.action_pending()
+    assert [r[0] for r in requests] == [1017, 1036, 1029, 1031, 1009, 1032, 1022, 1023], requests
+    until = time.monotonic() + 2
+    while len(clips) < 4 and time.monotonic() < until:
+        time.sleep(.02)
     assert clips == ["Hello", "Heart", "Dance1", "Dance2"], clips
     camera = VideoClient()
     camera.Init()
