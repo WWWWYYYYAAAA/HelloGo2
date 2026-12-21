@@ -1,0 +1,99 @@
+# 让 Go2 说英语
+
+把 Lenovo MCP01 插在 Go2 的 PC2 上。PC2 在本地合成语音、播放录音和调音量。其他电脑通过 Unitree SDK2 Python 和 Cyclone DDS 发文字。全程无需 ROS，也不会发送运动指令。
+
+## PC2 上安装一次
+
+x86_64 和 ARM64（aarch64）都用下面的安装命令。支持 Ubuntu 20.04 的系统 Python 3.8 和 Ubuntu 22.04 的系统 Python 3.10。在 PC2 上用普通用户进入含这些工具的 HelloGo2 仓库。首次安装需要联网，运行时可以离线。用 `ip -br addr` 找出连接 Go2 的网卡名，替换下面的 `eth0`。用 `aplay -l` 检查声卡列表中有无 `MCP01`。
+
+```bash
+bash tools/install_speaker.sh eth0 75
+journalctl -u hellogo2-speaker -n 30 --no-pager
+```
+
+安装脚本调用 [SDK2 基础安装](../third_party/README.md)，为当前用户安装 sherpa-onnx 1.12.40，下载并校验[英文 Lessac 模型](https://k2-fsa.github.io/sherpa/onnx/tts/all/English/vits-piper-en_US-lessac-medium.html)。它先静音自检，再写入并启用 `hellogo2-speaker.service`。程序使用 `/usr/bin/python3` 和当前用户的依赖，无需虚拟环境。启动后看见“正在监听”再发送。网卡未就绪或找不到声卡时，服务会在启动失败后重试。
+
+- 开机音量默认 75%。想改变开机音量，替换安装命令最后的数值再运行。加上 `--print` 只预览服务文件。
+- 用 `sudo systemctl restart hellogo2-speaker` 重启。用 `sudo systemctl disable --now hellogo2-speaker` 停止并关闭自启。
+- 需要中文时，额外运行 `bash tools/download_voice.sh zh`。包含汉字的句子使用 [MeloTTS 中文模型](https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/vits.html)，首次使用时加载。
+- 语音模型和录音不随 Git 分发。可以从准备好的电脑拷贝 `models/vits-piper-en_US-lessac-medium/`、可选的 `models/vits-melo-tts-zh_en/` 和 `Audio/` 到 PC2 上同一相对路径。
+- 两种架构可共用模型和录音。每台机器都要单独安装原生依赖，尤其是 ARM64 上的 Cyclone DDS Python 0.10.2 需要本机编译。不要从另一台机器拷贝 Python 环境、`third_party/cyclonedds/` 或 `third_party/env.sh`。
+
+## 在另一台电脑上发送
+
+从仓库根目录运行。发送端只需要 `bash third_party/install.sh --basic` 安装的依赖。这里的网卡名是发送端连接 Go2 的网卡，两台电脑的名字可以不同。
+
+```bash
+source third_party/env.sh
+python3 -m tools.speaker volume eth0 20
+python3 -m tools.speaker say eth0 "Hello! I'm your robot dog."
+python3 -m tools.speaker play eth0 Hello
+python3 -m tools.speaker volume eth0 0
+```
+
+调试用 20%，最后一条会静音。再次发送正数即可恢复。音量命令直接控制 MCP01 的两组硬件音量，播放中也能调节，会影响共用该声卡的程序。重启服务后恢复开机配置。发送成功表示匹配到了订阅端并已写入 DDS。播放结果看 PC2 的 `journalctl -fu hellogo2-speaker`。
+
+| DDS 话题 | String_ 的 data 示例 | 功能 |
+| --- | --- | --- |
+| `rt/hellogo2/speaker/say` | `"Good morning!"` | 合成并朗读 1 到 120 个字符 |
+| `rt/hellogo2/speaker/play` | `"Hello"` | 按名称点播 PC2 上的录音 |
+| `rt/hellogo2/speaker/volume` | `"20"` | 0 到 100 的整数字符串，0 静音 |
+
+SDK2 默认域为 0。可在服务端和发送端同时指定 `--domain`。同域的设备都能向音响发消息，只在可信网络启动。两类播放请求按接收顺序逐条处理，最多等待 4 条，队满时丢弃新请求。音量单独处理。
+
+已有 SDK2 程序可复用已经初始化的 DDS 通道，在循环外创建发布器。
+
+```python
+from unitree_sdk2py.core.channel import ChannelFactoryInitialize, ChannelPublisher
+from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
+
+ChannelFactoryInitialize(0, "eth0")  # 程序中已经初始化过就省略这行
+speaker = ChannelPublisher("rt/hellogo2/speaker/say", String_)
+speaker.Init()
+try:
+    if not speaker.Write(String_("Welcome to the robotics workshop!"), 3.0):
+        print("发送失败，请检查 PC2 服务和网卡")
+finally:
+    speaker.Close()
+```
+
+## 复用旧项目的录音
+
+在 PC2 上把下列文件放到 `HelloGo2/Audio/`。旧项目与此仓库并排放置时可执行以下命令。
+
+```bash
+mkdir -p Audio
+cp -n ../deploy_robot_1Dec/Audio/{Hello,baby_gowl_heart,dance_music_23sec,dance2_35sec}.wav Audio/
+```
+
+| 点播名称 | 文件 |
+| --- | --- |
+| Hello | Hello.wav |
+| Heart | baby_gowl_heart.wav |
+| Dance1 | dance_music_23sec.wav |
+| Dance2 | dance2_35sec.wav |
+
+只接受表里的名称。没有录音也能使用 `say`。原来的 `scripts/main.py --audio` 仍在运行脚本的电脑上播放本地音效。
+
+## 本机静音检查
+
+准备好语音库和模型后，用 `python3 -m tools.speaker test --device null` 先验证英文合成。要验证 DDS，开两个终端，分别运行下面两行。使用回环网卡和独立域，不接触机器狗，输出到 ALSA 空设备。
+
+```bash
+python3 -m tools.speaker serve lo --domain 88 --device null
+python3 -m tools.speaker say lo "Hello, class!" --domain 88
+```
+
+- 实际试音时先关掉静音测试服务，再运行 `python3 -m tools.speaker serve lo --domain 88 --volume 20`。发同一句话即可。按 Ctrl+C 退出。退出后硬件音量保持最后设置的值。
+- 如果桌面电脑提示声卡被占用，用 `pactl list short sinks` 查出 MCP01 名称，再给 `serve` 加 `--sink 完整输出名称`。此模式需要 `pulseaudio-utils`，只调整指定的桌面输出。自定义 `--device` 仅支持播放，避免误调其他声卡。
+- 没有神经网络模型时，可以安装 `espeak-ng` 并给手动运行的 `serve` 或 `test` 加 `--basic`。这时使用轻量合成，音色更机械。
+
+## 兼容性验证
+
+| 运行环境 | 已验证 |
+| --- | --- |
+| x86_64，Ubuntu 22.04，Python 3.10 和另装的 Python 3.8 | 英文合成、SDK2 跨进程收发，MCP01 播放、静音、播放中调音量 |
+| ARM64，QEMU + Ubuntu 20.04 用户空间，Python 3.8.2 | 英文 WAV 合成、与 x86_64 双向 DDS 通信、静音点播 |
+| ARM64，QEMU + Ubuntu 22.04 用户空间，Python 3.10.4 | 同上 |
+
+ARM64 测试使用交叉编译的 Cyclone DDS 0.10.5 和 0.10.2 Python 绑定。ARM64 的 USB 输出、实际合成延迟和 systemd 开机启动仍需在 PC2 真机上确认。

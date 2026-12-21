@@ -24,6 +24,8 @@ bash third_party/install.sh
 | --- | --- |
 | 实时看前置相机，按 Q 退出 | `python3 scripts/camera.py eth0` |
 | 在终端查看手柄按下、松开和组合键 | `python3 scripts/controller.py eth0` |
+| 让已安装[音响服务](tools/README.md)的 PC2 说英文 | `python3 -m tools.speaker say eth0 "Hello, everyone!"` |
+| 用 DDS 调节音量，0 为静音 | `python3 -m tools.speaker volume eth0 20` |
 | 检查手柄、前方距离和运动服务 | `python3 scripts/monitor.py eth0` |
 | 打开[只读看板](http://127.0.0.1:8080)，查看 YOLO、手柄和 Go2 状态 | `python3 scripts/web.py eth0` |
 | 用手柄低速驾驶 | `python3 scripts/drive.py eth0` |
