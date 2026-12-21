@@ -1,13 +1,15 @@
-"""只读 Web 服务。HTTP 线程只读最新快照，不调用运动接口。"""
+"""网页监测，可选的 PC2 音响测试。网页没有运动接口。"""
 
 import base64
 import json
 import math
+import secrets
 import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import ip_address
 from pathlib import Path
-from threading import Thread
+from threading import Lock, Thread
 from urllib.parse import parse_qs, urlsplit
 
 BUTTONS = ("R1", "L1", "START", "SELECT", "R2", "L2", "F1", "F3",
@@ -31,11 +33,12 @@ def telemetry(inputs, status, command, interface, after=""):
     if now - inputs.range_stamp <= 0.5:
         state["distance"] = number(inputs.distance)
     if pad and now - pad.stamp <= 0.3:
-        state["pad"] = dict(axes=[number(x) for x in pad.axes],
+        state["pad"] = dict(via_state=pad.via_state, axes=[number(x) for x in pad.axes],
                             keys=[name for i, name in enumerate(BUTTONS) if pad.keys & (1 << i)])
     if scene and now - scene.stamp <= 0.75 and scene.jpeg:
         camera = dict(stamp=str(scene.stamp), fps=number(scene.fps), boxes=scene.boxes,
                       inference_ms=number(scene.inference_ms),
+                      has_yolo=scene.has_yolo, has_gestures=scene.has_gestures,
                       near=scene.person, gesture=scene.gesture)
         if after != camera["stamp"]:
             camera["image"] = base64.b64encode(scene.jpeg).decode("ascii")
@@ -43,9 +46,62 @@ def telemetry(inputs, status, command, interface, after=""):
     return state
 
 
+def speaker_request(speaker, payload):
+    """复用命令行工具的校验，浏览器不能指定任意话题或文件路径。"""
+    if not isinstance(payload, dict) or set(payload) != {"action", "value"}:
+        raise ValueError("请求格式错误")
+    topics = {"say": speaker.SAY, "play": speaker.PLAY, "volume": speaker.VOLUME}
+    action, value = payload["action"], payload["value"]
+    if not isinstance(action, str) or action not in topics or not isinstance(value, str):
+        raise ValueError("无效的音响指令")
+    value.encode("utf-8")  # 不允许 JSON 中的孤立代理字符进入 DDS。
+    topic = topics[action]
+    return topic, speaker.check(topic, value)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+    def do_POST(self):
+        speaker = self.server.speaker
+        if self.path != "/api/speaker" or speaker is None:
+            self.send_error(404)
+            return
+        # 仅接受本页主动提交的 JSON。局域网访问另需终端显示的本次启动码。
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin")
+        code = self.headers.get("X-Speaker-Code", "")
+        if (not host or origin != "http://" + host or not code.isascii()
+                or not secrets.compare_digest(code, self.server.speaker_code)):
+            self.send_error(403)
+            return
+        if not self.server.speaker_code and host.split(":")[0] not in ("127.0.0.1", "localhost"):
+            self.send_error(403)
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 2048 or self.headers.get_content_type() != "application/json":
+                raise ValueError
+            self.connection.settimeout(5)
+            payload = json.loads(self.rfile.read(size).decode("utf-8"))
+            topic, value = speaker_request(speaker, payload)
+        except (ValueError, RecursionError, OSError):
+            self.send_error(400)
+            return
+        if not self.server.speaker_lock.acquire(blocking=False):
+            self.send_error(429)
+            return
+        try:
+            speaker.send(topic, value)
+        except Exception as error:
+            print(f"音响 DDS 发送失败，{error}", flush=True)
+            self.send_error(503)
+            return
+        finally:
+            self.server.speaker_lock.release()
+        self.send_response(204)
+        self.end_headers()
 
     def do_GET(self):
         url = urlsplit(self.path)
@@ -55,6 +111,12 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/languages.js":
             content = self.server.languages
             mime = "text/javascript"
+        elif url.path == "/api/speaker" and self.server.speaker:
+            content = json.dumps(dict(clips=list(self.server.speaker.CLIPS),
+                                      limit=self.server.speaker.MAX_CHARS,
+                                      interface=self.server.latest[3],
+                                      needsCode=bool(self.server.speaker_code))).encode()
+            mime = "application/json"
         elif url.path == "/api/guide":
             inputs, status, _, interface = self.server.latest
             data = dict(interface=interface, status=status, program=self.server.program,
@@ -87,18 +149,28 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def serve(host, port, interface, initial, program="monitor", dance=False):
+def serve(host, port, interface, initial, program="monitor", dance=False, *, speaker=None):
     with ThreadingHTTPServer((host, port), Handler) as server:
         server.page = HTML.read_bytes()
         if program == "vision":
             server.page = server.page.replace(b'data-view="dashboard"', b'data-view="vision"')
+        if speaker is not None and program != "test":
+            raise ValueError("只有 web_test 支持音响指令")
+        server.speaker = speaker
+        server.speaker_lock = Lock()
+        server.speaker_code = ""
+        if speaker is not None:
+            server.page = server.page.replace(b'data-speaker="off"', b'data-speaker="on"', 1)
+            if not ip_address(server.server_address[0]).is_loopback:
+                server.speaker_code = secrets.token_urlsafe(8)
+                print("局域网音响测试码", server.speaker_code, flush=True)
         server.languages = LANGUAGES.read_bytes()
         server.program = program
         server.dance = dance
         server.latest = (initial, "等待数据", "只读", interface)
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
-        print(f"只读看板 http://{host}:{server.server_port}", flush=True)
+        print(f"实时监控 http://{host}:{server.server_port}/", flush=True)
         try:
             yield server
         finally:

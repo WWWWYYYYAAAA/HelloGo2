@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN" data-view="dashboard">
+<html lang="en" data-view="dashboard" data-speaker="off">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HelloGo2 · 实时监控</title>
+<title>HelloGo2 · Live view</title>
 <link rel="icon" href="data:,">
 <style>
 :root{--blue:#007aff;--ink:#18181b;--muted:#676870;--bg:#f5f5f7;--line:#ebebef}
@@ -38,11 +38,11 @@ article{background:white;border-radius:24px;padding:23px 24px;box-shadow:0 3px 1
 #image,#boxes{display:block;width:100%;height:100%;position:absolute}
 .box{position:absolute;border:2.5px solid #0084ff;border-radius:6px;box-shadow:0 0 0 1px #fff5}
 .box span{position:absolute;left:-2px;top:-2px;background:#007aff;padding:3px 8px;border-radius:5px 0 6px;color:#fff;font-size:12px;white-space:nowrap;font-weight:600}
-#fps,button{position:absolute;border:none;border-radius:10px;background:#1118;backdrop-filter:blur(10px);color:#fff;bottom:14px}
+#fps,#expand{position:absolute;border:none;border-radius:10px;background:#1118;backdrop-filter:blur(10px);color:#fff;bottom:14px}
 #fps{left:14px;padding:6px 10px;font-size:12px;font-weight:500}
-button{cursor:pointer;right:14px;padding:8px;display:grid;place-items:center}
-button:hover{background:var(--blue)}
-button svg{width:18px;height:18px}
+#expand{cursor:pointer;right:14px;padding:8px;display:grid;place-items:center}
+#expand:hover{background:var(--blue)}
+#expand svg{width:18px;height:18px}
 .info{gap:10px;padding:1px 0}
 .info div{flex:1}
 .info div+div{padding-left:7%;border-left:1px solid var(--line)}
@@ -64,7 +64,7 @@ footer{padding:19px 2px 30px;color:var(--muted);font-size:12px}
 @media(max-width:880px){main{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}#screen{aspect-ratio:16/10;flex:none;min-height:0}}
 @media(max-width:670px){.wrap{width:92%}nav .wrap{height:58px}.brand{font-size:19px}#clock{display:none}
 header{padding:22px 2px 16px;align-items:start;flex-direction:column;gap:6px}h1{font-size:26px}#status{text-align:left;font-size:13px}
-main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-radius:19px}.camera{padding:16px}h2{font-size:17px}.info b{font-size:16px}.info div+div{padding-left:5%}#screen{margin:15px 0}#fps,button{bottom:9px}#fps{left:9px}button{right:9px}}
+main,aside{gap:14px}aside{grid-template-columns:1fr}article{padding:18px;border-radius:19px}.camera{padding:16px}h2{font-size:17px}.info b{font-size:16px}.info div+div{padding-left:5%}#screen{margin:15px 0}#fps,#expand{bottom:9px}#fps{left:9px}#expand{right:9px}}
 .tabs{display:flex;gap:4px;background:#f1f1f4;border-radius:12px;padding:4px}
 .tabs a{padding:7px 20px;color:#515158;font-size:14px;text-decoration:none;border-radius:9px}
 .tabs a[aria-current]{color:#0069e2;font-weight:600;background:white;box-shadow:0 1px 5px #0001}
@@ -112,10 +112,33 @@ html[lang="en"] .info b{font-size:16px}
  html[data-view="vision"] #screen{height:auto;aspect-ratio:4/3}
 }
 @media(max-width:370px){#link span{display:none}.tabs a{font-size:13px;padding:7px 3px}}
+
+html[data-speaker="off"] .testOnly{display:none}
+#speaker{margin-top:20px;scroll-margin:16px}
+#speaker p{color:var(--muted);line-height:1.55;font-size:13px;margin:7px 0}
+#speaker .settings{display:grid;gap:25px;grid-template-columns:1.35fr 1fr 1fr;margin-top:19px}
+#speaker label{display:block;font-weight:600;margin-bottom:9px}
+#speaker button,#speaker input,#speaker select{font:inherit;min-height:40px;min-width:0;border-radius:10px}
+#speaker input:not([type="range"]),#speaker select{background:var(--bg);padding:8px 11px;border:1px solid #dddfe5;color:var(--ink);flex:1}
+#speaker button{background:#0071e3;color:white;cursor:pointer;padding:8px 15px;white-space:nowrap;border:0;font-weight:500}
+#speaker button.secondary{color:#0063c8;background:#e8f3ff}
+#speaker button:hover{filter:brightness(.94)}
+#speaker button:disabled{opacity:.5;cursor:wait}
+#speaker .row{gap:8px}
+#speaker .settings>div{min-width:0}
+#speaker output{float:right;color:var(--blue)}
+#volume{accent-color:var(--blue);flex:1;width:100%;margin:0}
+#speakerResult{font-size:14px;line-height:1.6;color:var(--muted);border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+#speakerResult[data-state="sent"]{color:#087e40}
+#speakerResult[data-state="error"]{color:#bd3c13}
+#access{margin-top:12px}
+#access input{width:min(100%,350px)}
+@media(max-width:1020px){#speaker .settings{grid-template-columns:1fr 1fr}#speaker .settings>div:first-child{grid-column:1/-1}}
+@media(max-width:760px){#speaker .settings{grid-template-columns:1fr;gap:15px}.tabs a{font-size:13px;padding:8px 2px}#speaker{margin-top:14px}#speaker button{padding:8px 11px}}
 </style>
 <nav><div class="wrap spread">
  <div class="brand">HelloGo2</div>
- <div class="tabs"><a href="/" data-i18n="monitor">实时监控</a><a href="/guide" data-i18n="guide">交互指南</a></div>
+ <div class="tabs"><a href="/" data-i18n="monitor">实时监控</a><a class="testOnly" href="/#speaker" data-i18n="speaker">音响测试</a><a href="/guide" data-i18n="guide">交互指南</a></div>
  <div class="row"><div id="link" class="tag"><i class="dot"></i><span id="connection" data-i18n="connecting">连接中</span></div><time id="clock">--:--:--</time>
  <select id="language" aria-label="切换语言">
   <option value="zh-CN" lang="zh-CN">简体中文</option>
@@ -171,7 +194,7 @@ html[lang="en"] .info b{font-size:16px}
 <header><h1 data-i18n="monitor">实时监控</h1><p id="status" data-i18n="waitingDevice">等待设备数据</p></header>
 <main>
  <article class="camera">
-  <div class="spread"><h2><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg><span data-i18n="camera">前置相机</span></h2><span class="chip">YOLOv8n</span></div>
+  <div class="spread"><h2><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg><span data-i18n="camera">前置相机</span></h2><span id="yoloBadge" class="chip">YOLOv8n</span></div>
   <div id="screen">
    <div id="waiting"><svg viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4"/><circle cx="12" cy="12" r="4"/></svg><span data-i18n="cameraWaiting">等待相机画面</span></div>
    <div id="feed" hidden><div id="picture"><img id="image" alt="Go2 前置相机实时画面"><div id="boxes"></div></div></div>
@@ -201,6 +224,32 @@ html[lang="en"] .info b{font-size:16px}
   </article>
  </aside>
 </main>
+<article id="speaker" class="testOnly">
+ <div class="spread">
+  <h2><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg><span data-i18n="speaker">音响测试</span></h2>
+  <span class="chip">PC2 · MCP01</span>
+ </div>
+ <p data-i18n="speakerHint"></p>
+ <div id="access" hidden><label for="accessCode" data-i18n="accessCode"></label><input id="accessCode" type="password" autocomplete="off" maxlength="32"></div>
+ <div class="settings">
+  <div>
+   <label for="speech" data-i18n="speech"></label>
+   <div class="row"><input id="speech" type="text" maxlength="120" value="Hello, everyone!"><button type="button" id="say" data-i18n="speak" disabled></button></div>
+   <p data-i18n="speechHint"></p>
+  </div>
+  <div>
+   <label for="clip" data-i18n="recording"></label>
+   <div class="row"><select id="clip"></select><button type="button" id="play" data-i18n="playClip" disabled></button></div>
+   <p data-i18n="clipHint"></p>
+  </div>
+  <div>
+   <label for="volume"><output id="level" for="volume">20%</output><span data-i18n="volume"></span></label>
+   <div class="row"><input id="volume" type="range" min="0" max="100" value="20"><button type="button" id="apply" data-i18n="apply" disabled></button><button type="button" id="mute" class="secondary" data-i18n="mute" disabled></button></div>
+   <p data-i18n="volumeHint"></p>
+  </div>
+ </div>
+ <div id="speakerResult" role="status" aria-live="polite" data-i18n="speakerIdle"></div>
+</article>
 </section>
 <footer class="spread"><span id="network">Go2</span><span data-i18n="readOnly">只读看板</span></footer>
 </div>
@@ -216,6 +265,11 @@ const t=key=>labels[key][localeIndex];
 const msg=value=>translateMessage(value,localeIndex);
 const tickClock=()=>put('clock',new Date().toLocaleTimeString(locales[localeIndex],{hourCycle:'h23'}));
 const guide=location.pathname==='/guide';
+const testing=document.documentElement.dataset.speaker==='on';
+if(testing){
+ document.querySelector('#monitor h1').dataset.i18n='testTitle';
+ document.querySelector('footer span:last-child').dataset.i18n='testFooter';
+}
 $('guide').hidden=!guide;
 $('monitor').hidden=guide;
 document.querySelector('.tabs a[href="'+location.pathname+'"]').setAttribute('aria-current','page');
@@ -224,12 +278,12 @@ if(vision){
  document.querySelector('#monitor h1').dataset.i18n='vision';
 }
 function setLanguage(language){
- localeIndex=Math.max(0,locales.indexOf(language));
+ localeIndex=locales.indexOf(locales.includes(language)?language:'en');
  const selected=locales[localeIndex];
  document.documentElement.lang=selected;
  $('language').value=selected;
  $('language').setAttribute('aria-label',t('language'));
- document.title='HelloGo2 · '+t(guide?'guide':vision?'vision':'monitor');
+ document.title='HelloGo2 · '+t(guide?'guide':testing?'testTitle':vision?'vision':'monitor');
  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
  $('expand').title=t('fullscreen');
  $('expand').setAttribute('aria-label',t('fullscreen'));
@@ -261,10 +315,12 @@ $('expand').hidden=!document.fullscreenEnabled;
 function camera(c){
  $('feed').hidden=$('fps').hidden=!c;
  $('waiting').hidden=!!c;
- put('people',c ? c.boxes.length+(localeIndex===2?'':' 人'):null);
- put('near',c ? (t(c.near?'near':'clear')):null);
+ $('yoloBadge').hidden=c?.has_yolo===false;
+ const detected=c && c.has_yolo!==false;
+ put('people',detected ? c.boxes.length+(localeIndex===2?'':' 人'):null);
+ put('near',detected ? (t(c.near?'near':'clear')):null);
  $('near').style.color=c?.near?'#c96100':'';
- put('gesture',!c?null:vision?Math.round(c.inference_ms)+' ms':t(c.gesture||'none'));
+ put('gesture',!c?null:vision?Math.round(c.inference_ms)+' ms':c.has_gestures===false?t('unavailable'):t(c.gesture||'none'));
  if(!c){stamp='';return}
  if(!c.image)return;
  stamp=c.stamp;
@@ -307,8 +363,8 @@ function update(d){
  put('distance',fixed(d.distance));put('height',fixed(s?.height));
  put('speed',fixed(s && s.velocity.slice(0,2).every(Number.isFinite)?Math.hypot(...s.velocity.slice(0,2)):null));
  put('yaw',fixed(s?.velocity[2]));
- $('pad').classList.toggle('ok',!!p);
- put('padState',t(p?'connected':'disconnected'));
+ $('pad').classList.toggle('ok',!!p&&!p.via_state);
+ put('padState',t(p?.via_state?'viaState':p?'connected':'disconnected'));
  put('keys',p?p.keys.join(' + ')||t('unpressed'):null);
  for(const [id,i] of [['left',0],['right',2]]){
   const x=p?.axes[i], y=p?.axes[i+1], dot=$(id);
@@ -326,6 +382,54 @@ async function poll(){
   update(await r.json());
  }catch{update({lost:true})}
  finally{clearTimeout(timer);setTimeout(poll,guide||document.hidden?800:80)}
+}
+function speakerFeedback(key,state=''){
+ const result=$('speakerResult');
+ result.dataset.i18n=key;
+ result.dataset.state=state;
+ result.textContent=t(key);
+}
+function enableSpeaker(enabled){
+ for(const button of document.querySelectorAll('#speaker button'))button.disabled=!enabled;
+}
+async function setupSpeaker(){
+ try{
+  const response=await fetch('/api/speaker',{cache:'no-store'});
+  if(!response.ok)throw Error();
+  const config=await response.json();
+  $('access').hidden=!config.needsCode;
+  $('speech').maxLength=config.limit;
+  for(const name of config.clips)$('clip').add(new Option(name,name));
+  enableSpeaker(true);
+ }catch{speakerFeedback('speakerUnavailable','error')}
+}
+async function sendAudio(action,value){
+ const code=$('accessCode').value.trim();
+ if(!$('access').hidden&&!code){speakerFeedback('invalidCode','error');$('accessCode').focus();return}
+ if(!value.trim()){speakerFeedback('invalidAudio','error');return}
+ enableSpeaker(false);
+ speakerFeedback('sending');
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),7000);
+ try{
+  const result=await fetch('/api/speaker',{method:'POST',signal:abort.signal,
+   headers:{'Content-Type':'application/json','X-Speaker-Code':code},
+   body:JSON.stringify({action,value})});
+  if(result.status===204){
+   speakerFeedback(action==='volume'?'volumeSent':'audioSent','sent');
+  }else{
+   const errors={400:'invalidAudio',403:'invalidCode',429:'speakerBusy',503:'speakerUnavailable'};
+   speakerFeedback(errors[result.status]||'speakerUnknown','error');
+  }
+ }catch{speakerFeedback('speakerUnknown','error')}
+ finally{clearTimeout(timer);enableSpeaker(true)}
+}
+if(testing&&!guide){
+ $('volume').oninput=()=>put('level',$('volume').value+'%');
+ $('say').onclick=()=>sendAudio('say',$('speech').value);
+ $('play').onclick=()=>sendAudio('play',$('clip').value);
+ $('apply').onclick=()=>sendAudio('volume',$('volume').value);
+ $('mute').onclick=()=>sendAudio('volume','0');
+ setupSpeaker();
 }
 let savedLanguage;
 try{savedLanguage=localStorage.getItem(languageKey)}catch{}

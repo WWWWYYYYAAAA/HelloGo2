@@ -17,6 +17,8 @@ class Scene:
     jpeg: bytes = field(default=b"", repr=False)
     fps: float = 0.0
     inference_ms: float = 0.0
+    has_yolo: bool = True
+    has_gestures: bool = True
 
 
 def classify(hands, labels):
@@ -94,7 +96,8 @@ class Detector:
         boxes = tuple((x / width, y / height, w / width, h / height, score)
                       for x, y, w, h, score in people)
         near = [b for b in people if b[2] > 0.30 * width and b[3] > 0.50 * height]
-        scene = Scene(stamp, bool(near), boxes=boxes, inference_ms=inference_ms)
+        scene = Scene(stamp, bool(near), boxes=boxes, inference_ms=inference_ms,
+                      has_gestures=self.hands is not None)
         if self.hands is None or len(near) != 1:
             return scene
         x, y, w, h, _ = near[0]
@@ -109,14 +112,18 @@ def decode(data):
     import cv2
     import numpy as np
 
-    frame = cv2.imdecode(np.frombuffer(bytes(data), np.uint8), cv2.IMREAD_COLOR)
+    raw = bytes(data)
+    if not raw or (raw.startswith(b"\xff\xd8") and b"\xff\xd9" not in raw):
+        raise ValueError("相机图像不完整")
+    frame = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
     if frame is None:
         raise ValueError("相机图像解码失败")
     return frame
 
 
 class Camera:
-    def __init__(self, directory, web=False, *, yolo_only=False):
+    def __init__(self, directory, web=False, *, yolo_only=False, preview=False):
+        self.preview = preview
         self.yolo_only = yolo_only
         self.web = web
         self.directory = directory
@@ -134,18 +141,31 @@ class Camera:
         self.stop.set()
         self.thread.join(timeout=3)
 
+    def _detector(self, stack):
+        if not self.preview:
+            return Detector(self.directory, stack, yolo_only=self.yolo_only)
+        # 只有设备测试页可降级为纯画面。控制程序仍要求完整的视觉输入。
+        for yolo_only in (False, True):
+            try:
+                return Detector(self.directory, stack, yolo_only=yolo_only)
+            except Exception as error:
+                print(f"视觉模型加载失败，{'仅显示视频' if yolo_only else '尝试只运行 YOLO'}。{error}",
+                      flush=True)
+        return None
+
     def _run(self):
         try:
             from unitree_sdk2py.go2.video.video_client import VideoClient
 
             with ExitStack() as stack:
-                detector = Detector(self.directory, stack, yolo_only=self.yolo_only)
+                detector = self._detector(stack)
                 video = VideoClient()
                 video.SetTimeout(1.0)
                 video.Init()
                 import cv2
 
                 previous = None
+                bad_frames = 0
                 while not self.stop.is_set():
                     # 在请求前计时，避免把耗时过长的推理结果当成新画面。
                     stamp = time.monotonic()
@@ -155,8 +175,21 @@ class Camera:
                         self.warning = f"相机暂不可用 ({code})，正在重试"
                         self.stop.wait(0.5)
                         continue
-                    frame = decode(data)
-                    scene = detector.detect(frame, stamp)
+                    try:
+                        frame = decode(data)
+                    except (ValueError, cv2.error):
+                        # 只丢弃这一帧。让控制循环看到输入缺失，禁止复用上一帧。
+                        self.scene = None
+                        self.warning = "相机坏帧，正在重试"
+                        previous = None
+                        bad_frames += 1
+                        if bad_frames == 1 or bad_frames % 30 == 0:
+                            print(f"已跳过连续 {bad_frames} 帧损坏的图像，继续取帧", flush=True)
+                        self.stop.wait(0.05)
+                        continue
+                    bad_frames = 0
+                    scene = (detector.detect(frame, stamp) if detector is not None
+                             else Scene(stamp, has_yolo=False, has_gestures=False))
                     if self.web:
                         ok, jpeg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
                         if not ok:

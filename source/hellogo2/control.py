@@ -43,6 +43,7 @@ class Pad:
     rx: float = 0
     ry: float = 0
     changes: int = 0
+    via_state: bool = False
 
     @property
     def axes(self):

@@ -22,6 +22,7 @@ bash third_party/install.sh
 
 | 想做什么 | 运行 |
 | --- | --- |
+| **综合设备测试**，相机、YOLO、手势、手柄、状态和 PC2 音响 | `python3 scripts/web_test.py eth0` |
 | 实时看前置相机，按 Q 退出 | `python3 scripts/camera.py eth0` |
 | 网页单独测试前置相机和 YOLO 行人检测 | `python3 scripts/vision_web.py eth0` |
 | 在终端查看手柄按下、松开和组合键 | `python3 scripts/controller.py eth0` |
@@ -32,8 +33,10 @@ bash third_party/install.sh
 | 用手柄低速驾驶 | `python3 scripts/drive.py eth0` |
 | 原地互动，张掌打招呼、双手比心 | `python3 scripts/main.py eth0 --web` |
 
-网页启动后打开 [127.0.0.1:8080](http://127.0.0.1:8080/)。右上角可切换 **简体中文、繁體中文、English**，浏览器会记住选择。[交互指南](http://127.0.0.1:8080/guide)介绍手柄接管、停车和手势。
+网页启动后打开 [127.0.0.1:8080](http://127.0.0.1:8080/)。首次打开默认英文。右上角可切换 **English、简体中文、繁體中文**，浏览器会记住选择。[交互指南](http://127.0.0.1:8080/guide)介绍手柄接管、停车和手势。
 
 只测相机与 YOLO 时可用 `bash third_party/install.sh --yolo` 安装。只需要 DDS 时用 `bash third_party/install.sh --dds-only`，支持 x86_64 和 ARM64。
 
-**最后两项可驱动真机。** 由老师在空旷场地操作，先阅读[实机指南](docs/guide.md)。手柄回中并松开所有键，再单独按住 L1 一秒接管。保持按住，回中后松开 L1 请求停车。网页没有控制按钮。
+**综合设备测试**不会接管手柄或发送运动指令。点击 [Speaker test](http://127.0.0.1:8080/#speaker) 可通过已安装的 [PC2 音响服务](tools/README.md) 朗读文字、点播录音、调音量和静音。
+
+**最后两项可驱动真机。** 由老师在空旷场地操作，先阅读[实机指南](docs/guide.md)。手柄回中并松开所有键，再单独按住 L1 一秒接管。保持按住，回中后松开 L1 请求停车。网页不提供运动控制。

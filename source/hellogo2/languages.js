@@ -1,6 +1,37 @@
 // 本地语言表。每行依次为简体中文、繁體中文、English。
 const locales = ['zh-CN', 'zh-TW', 'en'];
 const labels = {
+ viaState: ['状态帧读数','狀態訊息讀數','State feed'],
+ testTitle: ['设备测试','裝置測試','Device test'],
+ testFooter: ['只读取机器人状态 · 可控制音响','僅讀取機器人狀態 · 可控制音響','Robot monitoring · Speaker controls'],
+ program_test: [
+  '当前是设备测试。手柄只用于显示输入，原厂按键仍有效。网页只向 PC2 音响发送指令。下方的运动说明仅适用于单独启动的控制程序。',
+  '目前是裝置測試。手把僅用於顯示輸入，原廠按鍵仍有效。網頁只向 PC2 音響傳送指令。下方的運動說明僅適用於另外啟動的控制程式。',
+  'Device test. This page only sends speaker requests to PC2. The controller still operates Go2 directly. The movement instructions below apply only to separate control programs.'
+ ],
+ speaker: ['音响测试','音響測試','Speaker test'],
+ speakerHint: ['声音从 PC2 的音响播放。建议先应用 20% 音量，再点击朗读。','聲音從 PC2 的音響播放。建議先套用 20% 音量，再按朗讀。','Audio plays on the PC2 speaker. Apply 20% volume before your first test.'],
+ accessCode: ['输入启动网页的终端显示的测试码','輸入啟動網頁的終端機顯示的測試碼','Enter the speaker code shown in the server terminal'],
+ speech: ['朗读文字','朗讀文字','Text to speech'],
+ speak: ['朗读','朗讀','Speak'],
+ speechHint: ['最多 120 个字符。中文需要 PC2 安装中文语音模型。','最多 120 個字元。中文需要 PC2 安裝中文語音模型。','Up to 120 characters. Chinese requires a Chinese voice model on PC2.'],
+ recording: ['点播录音','播放錄音','Audio clip'],
+ playClip: ['播放','播放','Play'],
+ clipHint: ['PC2 需备有对应的 WAV 录音。','PC2 需備有對應的 WAV 錄音。','The selected WAV file must be on PC2.'],
+ volume: ['目标音量','目標音量','Target volume'],
+ apply: ['应用','套用','Apply'],
+ mute: ['静音','靜音','Mute'],
+ volumeHint: ['滑块显示待设置值，点击应用后生效。','滑桿顯示待設定值，按套用後生效。','The slider shows the requested level. Click Apply to send it.'],
+ speakerIdle: ['尚未发送音响指令。','尚未傳送音響指令。','No speaker commands sent yet.'],
+ invalidCode: ['请检查终端显示的测试码和访问地址。','請檢查終端機顯示的測試碼和存取網址。','Check the speaker code and the address in your browser.'],
+ invalidAudio: ['请检查文字、录音名称或音量。','請檢查文字、錄音名稱或音量。','Check the text, clip name or volume.'],
+ speakerBusy: ['上一条指令仍在发送，请稍后再试。','上一條指令仍在傳送，請稍後再試。','Another command is being sent. Please wait.'],
+ sending: ['正在发送到 PC2…','正在傳送到 PC2…','Sending to PC2…'],
+ volumeSent: ['音量指令已发至 DDS，设备未返回实际音量。','音量指令已傳送至 DDS，裝置未回報實際音量。','Volume request sent over DDS. The device does not report the actual level.'],
+ audioSent: ['已通过 DDS 发送，请听 PC2 音响确认播放。','已透過 DDS 傳送，請聽 PC2 音響確認播放。','Sent over DDS. Listen to the PC2 speaker to confirm playback.'],
+ speakerUnknown: ['未收到网页服务的响应，请先确认是否已播放。','未收到網頁服務的回應，請先確認是否已播放。','No response from the web server. Check playback before retrying.'],
+ speakerUnavailable: ['发送失败。请检查 PC2 音响服务、网卡和 DDS 域。','傳送失敗。請檢查 PC2 音響服務、網路介面和 DDS 域。','Could not send. Check the PC2 speaker service, network interface and DDS domain.'],
+ unavailable: ['未启用','未啟用','Off'],
  language: ['切换语言','切換語言','Language'],
  monitor: ['实时监控','即時監控','Live view'],
  guide: ['交互指南','互動指南','How to interact'],
@@ -125,6 +156,9 @@ const labels = {
 
 // 只在网页翻译服务端消息，SDK 方法名、数值和按键名保持原样。
 const messages = {
+ '相机坏帧，正在重试':['相機影像損壞，正在重試','Damaged frame skipped. Retrying…'],
+ '设备测试':['裝置測試','Device test'],
+ '测试模式，手柄原厂功能仍有效':['測試模式，手把原廠功能仍有效','Native controller functions are still active'],
  '等待数据':['等待資料','Waiting for data'],
  '只读':['唯讀','Read only'],
  '只读监测':['唯讀監測','Monitoring only'],
