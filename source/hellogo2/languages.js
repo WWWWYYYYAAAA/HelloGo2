@@ -2,7 +2,6 @@
 const locales = ['zh-CN', 'zh-TW', 'en'];
 const labels = {
  viaState: ['状态帧读数','狀態訊息讀數','State feed'],
- testTitle: ['设备测试','裝置測試','Device test'],
  testControllerNotice: [
   '测试模式，手柄原厂功能仍有效',
   '測試模式，手把原廠功能仍有效',
@@ -10,11 +9,11 @@ const labels = {
  ],
  testFooter: ['只读取机器人状态 · 可控制音响','僅讀取機器人狀態 · 可控制音響','Robot monitoring · Speaker controls'],
  program_test: [
-  '当前是设备测试。手柄只用于显示输入，原厂按键仍有效。网页只向 PC2 音响发送指令。下方的运动说明仅适用于单独启动的控制程序。',
-  '目前是裝置測試。手把僅用於顯示輸入，原廠按鍵仍有效。網頁只向 PC2 音響傳送指令。下方的運動說明僅適用於另外啟動的控制程式。',
-  'Device test. This page only sends speaker requests to PC2. The controller still operates Go2 directly. The movement instructions below apply only to separate control programs.'
+  '手柄只用于显示输入，原厂按键仍有效。网页只向 PC2 音响发送指令。下方的运动说明仅适用于单独启动的控制程序。',
+  '手把僅用於顯示輸入，原廠按鍵仍有效。網頁只向 PC2 音響傳送指令。下方的運動說明僅適用於另外啟動的控制程式。',
+  'This page only sends speaker requests to PC2. The controller still operates Go2 directly. The movement instructions below apply only to separate control programs.'
  ],
- speaker: ['音响测试','音響測試','Speaker test'],
+ speaker: ['音响','音響','Speaker'],
  speakerHint: ['声音从 PC2 的音响播放。建议先应用 20% 音量，再点击朗读。','聲音從 PC2 的音響播放。建議先套用 20% 音量，再按朗讀。','Audio plays on the PC2 speaker. Apply 20% volume before your first test.'],
  accessCode: ['输入启动网页的终端显示的测试码','輸入啟動網頁的終端機顯示的測試碼','Enter the speaker code shown in the server terminal'],
  speech: ['朗读文字','朗讀文字','Text to speech'],
@@ -38,7 +37,7 @@ const labels = {
  speakerUnavailable: ['发送失败。请检查 PC2 音响服务、网卡和 DDS 域。','傳送失敗。請檢查 PC2 音響服務、網路介面和 DDS 域。','Could not send. Check the PC2 speaker service, network interface and DDS domain.'],
  unavailable: ['未启用','未啟用','Off'],
  language: ['切换语言','切換語言','Language'],
- monitor: ['实时监控','即時監控','Live view'],
+ dashboard: ['仪表盘','儀表板','Dashboard'],
  guide: ['交互指南','互動指南','How to interact'],
  connecting: ['连接中','連線中','Connecting'],
  waiting: ['等待数据','等待資料','Waiting for data'],
@@ -100,7 +99,7 @@ const labels = {
  faceText: [
   '一次一人，在老师划定的位置举手。监控页显示“有人靠近”后，让手掌留在画面中的蓝框内，保持约半秒。',
   '一次一人，在老師指定的位置舉手。監控頁顯示「有人靠近」後，讓手掌留在畫面中的藍框內，保持約半秒。',
-  'Take turns standing where your teacher indicates. When the live view says “Person nearby”, hold your open palm inside the blue box for about half a second.'
+  'Take turns standing where your teacher indicates. When the dashboard says “Person nearby”, hold your open palm inside the blue box for about half a second.'
  ],
  response: ['看回应，再放下手','看回應，再放下手','Wait for Go2 to respond'],
  responseText: [
@@ -134,9 +133,9 @@ const labels = {
  rightPush: ['右摇杆左右推','右搖桿左右推','Move the right stick sideways'],
  turns: ['向左、向右转','向左、向右轉','Turn left or right'],
  driveWarning: [
-  '若测距或手柄数据异常，先回中、松开 L1，让老师检查实时监控，再重新接管。',
-  '若測距或手把資料異常，先讓搖桿回到中央、放開 L1，請老師檢查即時監控，再重新接管。',
-  'If range or controller data looks wrong, center the sticks and release L1. Ask your teacher to check the live view before taking control again.'
+  '若测距或手柄数据异常，先回中、松开 L1，让老师检查仪表盘，再重新接管。',
+  '若測距或手把資料異常，先讓搖桿回到中央、放開 L1，請老師檢查儀表板，再重新接管。',
+  'If range or controller data looks wrong, center the sticks and release L1. Ask your teacher to check the dashboard before taking control again.'
  ],
  teachers: ['老师如何启动','老師如何啟動','For teachers'],
  observe: ['只看画面和识别结果','只看畫面和辨識結果','View video and detections'],
@@ -162,7 +161,6 @@ const labels = {
 // 只在网页翻译服务端消息，SDK 方法名、数值和按键名保持原样。
 const messages = {
  '相机坏帧，正在重试':['相機影像損壞，正在重試','Damaged frame skipped. Retrying…'],
- '设备测试':['裝置測試','Device test'],
  '等待数据':['等待資料','Waiting for data'],
  '只读':['唯讀','Read only'],
  '只读监测':['唯讀監測','Monitoring only'],

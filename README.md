@@ -37,6 +37,6 @@ bash third_party/install.sh
 
 只测相机与 YOLO 时可用 `bash third_party/install.sh --yolo` 安装。只需要 DDS 时用 `bash third_party/install.sh --dds-only`，支持 x86_64 和 ARM64。
 
-**综合设备测试**不会接管手柄或发送运动指令。点击 [Speaker test](http://127.0.0.1:8080/#speaker) 可通过已安装的 [PC2 音响服务](tools/README.md) 朗读文字、点播录音、调音量和静音。
+**综合设备测试**不会接管手柄或发送运动指令。在 Dashboard 下方的 [Speaker](http://127.0.0.1:8080/#speaker) 区域，可通过已安装的 [PC2 音响服务](tools/README.md) 朗读文字、点播录音、调音量和静音。
 
 **最后两项可驱动真机。** 由老师在空旷场地操作，先阅读[实机指南](docs/guide.md)。手柄回中并松开所有键，再单独按住 L1 一秒接管。保持按住，回中后松开 L1 请求停车。网页不提供运动控制。

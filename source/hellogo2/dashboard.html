@@ -2,7 +2,7 @@
 <html lang="en" data-view="dashboard" data-speaker="off">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HelloGo2 · Live view</title>
+<title>HelloGo2 · Dashboard</title>
 <link rel="icon" href="data:,">
 <style>
 :root{--blue:#007aff;--ink:#18181b;--muted:#676870;--bg:#f5f5f7;--line:#ebebef}
@@ -20,6 +20,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .ok .dot{background:#24c85b}
 #clock{border-left:1px solid #ddd;padding-left:18px;margin-left:18px;font-weight:500}
 header{padding:34px 0 24px;gap:16px}
+html[data-view="dashboard"] #monitor header{padding:16px 2px;justify-content:flex-end}
 h1,h2,p{margin:0}
 h1{font-size:32px;letter-spacing:-1px;line-height:1.3}
 h2{display:flex;align-items:center;gap:9px;font-size:18px;letter-spacing:-.4px}
@@ -114,7 +115,7 @@ html[lang="en"] .info b{font-size:16px}
 @media(max-width:370px){#link span{display:none}.tabs a{font-size:13px;padding:7px 3px}}
 
 html[data-speaker="off"] .testOnly{display:none}
-#speaker{margin-top:20px;scroll-margin:16px}
+#speaker{grid-column:1/-1;scroll-margin:16px}
 #speaker p{color:var(--muted);line-height:1.55;font-size:13px;margin:7px 0}
 #speaker .settings{display:grid;gap:25px;grid-template-columns:1.35fr 1fr 1fr;margin-top:19px}
 #speaker label{display:block;font-weight:600;margin-bottom:9px}
@@ -134,11 +135,11 @@ html[data-speaker="off"] .testOnly{display:none}
 #access{margin-top:12px}
 #access input{width:min(100%,350px)}
 @media(max-width:1020px){#speaker .settings{grid-template-columns:1fr 1fr}#speaker .settings>div:first-child{grid-column:1/-1}}
-@media(max-width:760px){#speaker .settings{grid-template-columns:1fr;gap:15px}.tabs a{font-size:13px;padding:8px 2px}#speaker{margin-top:14px}#speaker button{padding:8px 11px}}
+@media(max-width:760px){#speaker .settings{grid-template-columns:1fr;gap:15px}.tabs a{font-size:13px;padding:8px 2px}#speaker button{padding:8px 11px}}
 </style>
 <nav><div class="wrap spread">
  <div class="brand">HelloGo2</div>
- <div class="tabs"><a href="/" data-i18n="monitor">实时监控</a><a class="testOnly" href="/#speaker" data-i18n="speaker">音响测试</a><a href="/guide" data-i18n="guide">交互指南</a></div>
+ <div class="tabs"><a href="/" data-i18n="dashboard">Dashboard</a><a href="/guide" data-i18n="guide">交互指南</a></div>
  <div class="row"><div id="link" class="tag"><i class="dot"></i><span id="connection" data-i18n="connecting">连接中</span></div><time id="clock">--:--:--</time>
  <select id="language" aria-label="切换语言">
   <option value="zh-CN" lang="zh-CN">简体中文</option>
@@ -175,7 +176,7 @@ html[data-speaker="off"] .testOnly{display:none}
     <p data-i18n="drivingText">启动驾驶程序，按上面的方式接管。显示“SDK 手动”后，保持按住 L1，轻推摇杆。</p>
     <div class="reading"><span data-i18n="left">左摇杆</span><span data-i18n="directions">前进、后退、左右平移</span></div>
     <div class="reading"><span data-i18n="rightPush">右摇杆左右推</span><span data-i18n="turns">向左、向右转</span></div>
-    <p class="warning" data-i18n="driveWarning">若测距或手柄数据异常，先回中、松开 L1，让老师检查实时监控，再重新接管。</p>
+    <p class="warning" data-i18n="driveWarning">若测距或手柄数据异常，先回中、松开 L1，让老师检查仪表盘，再重新接管。</p>
    </article>
   </div>
   <article class="commands">
@@ -191,7 +192,7 @@ html[data-speaker="off"] .testOnly{display:none}
  </div>
 </section>
 <section id="monitor">
-<header><h1 data-i18n="monitor">实时监控</h1><p id="status" data-i18n="waitingDevice">等待设备数据</p></header>
+<header><h1 data-i18n="vision" hidden></h1><p id="status" data-i18n="waitingDevice">等待设备数据</p></header>
 <main>
  <article class="camera">
   <div class="spread"><h2><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg><span data-i18n="camera">前置相机</span></h2><span id="yoloBadge" class="chip">YOLOv8n</span></div>
@@ -223,10 +224,9 @@ html[data-speaker="off"] .testOnly{display:none}
    <div class="reading"><small data-i18n="keys">当前按键</small><span id="keys">—</span></div>
   </article>
  </aside>
-</main>
 <article id="speaker" class="testOnly">
  <div class="spread">
-  <h2><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg><span data-i18n="speaker">音响测试</span></h2>
+  <h2><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg><span data-i18n="speaker">Speaker</span></h2>
   <span class="chip">PC2 · MCP01</span>
  </div>
  <p data-i18n="speakerHint"></p>
@@ -250,6 +250,7 @@ html[data-speaker="off"] .testOnly{display:none}
  </div>
  <div id="speakerResult" role="status" aria-live="polite" data-i18n="speakerIdle"></div>
 </article>
+</main>
 </section>
 <footer class="spread"><span id="network">Go2</span><span data-i18n="readOnly">只读看板</span></footer>
 </div>
@@ -267,7 +268,6 @@ const tickClock=()=>put('clock',new Date().toLocaleTimeString(locales[localeInde
 const guide=location.pathname==='/guide';
 const testing=document.documentElement.dataset.speaker==='on';
 if(testing){
- document.querySelector('#monitor h1').dataset.i18n='testTitle';
  document.querySelector('footer span:last-child').dataset.i18n='testFooter';
 }
 $('guide').hidden=!guide;
@@ -275,7 +275,7 @@ $('monitor').hidden=guide;
 document.querySelector('.tabs a[href="'+location.pathname+'"]').setAttribute('aria-current','page');
 if(vision){
  $('resultLabel').dataset.i18n='inference';
- document.querySelector('#monitor h1').dataset.i18n='vision';
+ document.querySelector('#monitor h1').hidden=false;
 }
 function setLanguage(language){
  localeIndex=locales.indexOf(locales.includes(language)?language:'en');
@@ -283,7 +283,7 @@ function setLanguage(language){
  document.documentElement.lang=selected;
  $('language').value=selected;
  $('language').setAttribute('aria-label',t('language'));
- document.title='HelloGo2 · '+t(guide?'guide':testing?'testTitle':vision?'vision':'monitor');
+ document.title='HelloGo2 · '+t(guide?'guide':vision?'vision':'dashboard');
  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
  $('expand').title=t('fullscreen');
  $('expand').setAttribute('aria-label',t('fullscreen'));
