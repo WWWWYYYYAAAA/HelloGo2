@@ -84,9 +84,11 @@ class Detector:
     def __init__(self, directory: Path, stack: ExitStack, *, yolo_only=False):
         import cv2
 
-        # PC2 的 Orin NX 上 4 线程比 2 线程快，继续增加线程会加大抖动。
-        arm = platform.machine().lower() in ("arm64", "aarch64")
-        cv2.setNumThreads(4 if arm and (os.cpu_count() or 1) >= 6 else 2)
+        # 8 核 Orin NX 上实测 6 线程更快。为相机、手部识别和 DDS 留出 CPU 余量。
+        threads = 2
+        if platform.machine().lower() in ("arm64", "aarch64"):
+            threads = max(2, min(6, (os.cpu_count() or 1) - 2))
+        cv2.setNumThreads(threads)
         self.net = cv2.dnn.readNetFromONNX(str(directory / "yolov8n.onnx"))
         self.hands = None
         self.last_near = -math.inf

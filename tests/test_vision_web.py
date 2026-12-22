@@ -38,6 +38,17 @@ class VisionWebTests(unittest.TestCase):
         self.assertEqual(scene.boxes[0][:4], (0.25, 0.125, 0.5, 0.75))
         self.assertGreater(scene.inference_ms, 0)
 
+    def test_opencv_threads_on_pc2_and_desktop(self):
+        for arch, cores, expected in (("aarch64", 8, 6), ("arm64", 6, 4),
+                                      ("aarch64", 4, 2), ("x86_64", 16, 2)):
+            with self.subTest(arch=arch, cores=cores), ExitStack() as stack:
+                stack.enter_context(patch("cv2.dnn.readNetFromONNX"))
+                threads = stack.enter_context(patch("cv2.setNumThreads"))
+                stack.enter_context(patch("platform.machine", return_value=arch))
+                stack.enter_context(patch("os.cpu_count", return_value=cores))
+                Detector(Path("models"), stack, yolo_only=True)
+                threads.assert_called_once_with(expected)
+
     def test_smaller_box_after_tilt_is_not_a_departure(self):
         import numpy as np
         frame = np.zeros((100, 100, 3), dtype=np.uint8)
