@@ -1,4 +1,4 @@
-"""可选的 Ultralytics / PyTorch 和 MediaPipe Hands 推理路径。"""
+"""默认的 Ultralytics / PyTorch 和 MediaPipe Hands 推理路径。"""
 
 import math
 import os

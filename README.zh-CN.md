@@ -24,7 +24,9 @@ bash third_party/install.sh
 python3 scripts/web_test.py eth0
 ```
 
-把 `eth0` 换成连接 Go2 的网卡名。在仓库根目录运行，一次只开一个脚本，按 Ctrl+C 退出。[安装脚本](third_party/README.md) 支持 x86_64 和 ARM64。ARM64 搭配 Python 3.8 时，手势识别需要另备兼容的 MediaPipe Tasks 包。
+把 `eth0` 换成连接 Go2 的网卡名。在仓库根目录运行，一次只开一个脚本，按 Ctrl+C 退出。[安装脚本](third_party/README.md) 支持 x86_64 和 ARM64。Jetson 请保留适配 JetPack 的 PyTorch，并使用带 Hands 接口的 MediaPipe。
+
+**默认使用 Ultralytics YOLOv8n、PyTorch 和 MediaPipe Hands。** YOLO 优先使用 CUDA。加 `--backend opencv` 可切换到 ONNX 和 MediaPipe Gesture Recognizer。运行 `python3 scripts/benchmark.py eth0` 可[用同一批画面对比两套方案](docs/benchmark.md)。
 
 ## 在网页练习手势
 

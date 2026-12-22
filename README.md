@@ -24,7 +24,9 @@ bash third_party/install.sh
 python3 scripts/web_test.py eth0
 ```
 
-Replace `eth0` with the network interface connected to Go2. Run one script at a time from the repository root. Press Ctrl+C to quit. The [installer](third_party/README.md) supports x86_64 and ARM64. Gesture recognition on ARM64 with Python 3.8 needs a compatible MediaPipe Tasks package.
+Replace `eth0` with the network interface connected to Go2. Run one script at a time from the repository root. Press Ctrl+C to quit. The [installer](third_party/README.md) supports x86_64 and ARM64. On Jetson, keep the PyTorch build for your JetPack version and install MediaPipe with Hands support.
+
+**Vision defaults to Ultralytics YOLOv8n with PyTorch and MediaPipe Hands.** YOLO uses CUDA when available. Add `--backend opencv` for ONNX and MediaPipe Gesture Recognizer. Run `python3 scripts/benchmark.py eth0` to [compare both on the same frames](docs/benchmark.md).
 
 ## Practice on the dashboard
 

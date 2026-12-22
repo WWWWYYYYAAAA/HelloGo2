@@ -60,7 +60,7 @@ class Backends(unittest.TestCase):
         with ExitStack() as stack, patch("source.hellogo2.vision.TorchYolo") as yolo, \
                 patch("source.hellogo2.vision.LegacyHands") as hands:
             yolo.return_value.device = "cuda:0"
-            camera = Camera(Path("models"), preview=True)
+            camera = Camera(Path("models"))
             detector = camera._detector(stack)
             self.assertEqual((detector.backend, detector.device), ("torch", "cuda:0"))
             yolo.assert_called_once_with(Path("models/yolov8n.pt"), "auto")
@@ -68,6 +68,10 @@ class Backends(unittest.TestCase):
             hands.side_effect = RuntimeError("no hands")
             with self.assertRaisesRegex(RuntimeError, "no hands"):
                 camera._detector(stack)
+
+    def test_basic_monitor_without_weights(self):
+        with TemporaryDirectory() as tmp, ExitStack() as stack:
+            self.assertIsNone(Camera(Path(tmp), preview=True)._detector(stack))
 
     def test_model_digest_checked_before_loading(self):
         with TemporaryDirectory() as tmp:

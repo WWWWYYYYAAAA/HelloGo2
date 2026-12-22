@@ -267,6 +267,10 @@ class Camera:
         self.thread.join(timeout=3)
 
     def _detector(self, stack):
+        if self.preview and self.backend == "torch" and not (self.directory / "yolov8n.pt").is_file():
+            # --basic 安装的驾驶、监测脚本仍可显示相机。手势控制和 web_test 启动前已核对权重。
+            print("未安装模型，只预览相机", flush=True)
+            return None
         if not self.preview or self.backend == "torch":
             # 显式选择 torch 时不允许静默退回其他后端。
             return Detector(self.directory, stack, yolo_only=self.yolo_only,

@@ -81,7 +81,7 @@ MediaPipe 优先逐人识别。没有人体框或框内没有检测到手时，�
 
 在 HelloGo2 根目录运行 `python3 scripts/web_test.py eth0`，再打开 [Dashboard](http://127.0.0.1:8080/)。把 eth0 换成连接 Go2 的网卡。可用 `ip route get 192.168.123.102` 查看默认 PC2 地址对应的 dev 字段。若 8080 已被占用，可指定 `--port 8082`。切换程序前先用 Ctrl+C 退出旧程序。
 
-- 页面显示相机、行人检测、手势、手柄和机器人状态。缺少手势模型时保留 YOLO，YOLO 也不可用时只显示视频。相机坏帧时网页保留上一张有效画面并标注 Last frame，收到新画面后自动恢复。旧图像不会传给控制器。缺少测距时显示横线。
+- 页面显示相机、行人检测、手势、手柄和机器人状态。默认使用 PyTorch 和 MediaPipe Hands，加载失败时报错。仅在指定 `--backend opencv` 的预览模式中，缺少手势模型时保留 YOLO，YOLO 也不可用时只显示视频。相机坏帧时网页保留上一张有效画面并标注 Last frame，收到新画面后自动恢复。旧图像不会传给控制器。缺少测距时显示横线。
 - 测试脚本不创建运动客户端，不会接管或禁用手柄。原厂手柄仍可直接操纵机器人。测试页可显示从 `rt/lf/lowstate` 读取的手柄数据。State feed 表示尚未确认手柄连接。
 - 在 Dashboard 下方的 Speaker 区域[选择喇叭](../tools/README.md)，建议先调低音量再按 Speak。机身喇叭显示当前音量（0–10 档）。外置喇叭显示请求值（0–200%，超过 100% 使用软件增益）。拖动即生效，Mute 发送 0。网页切换不会自动启动外置服务，重启后按启动参数选择。中文朗读需要另装中文模型。
 - 页面仅允许切换喇叭、朗读、点播和调音量，主程序的音响区支持切换、朗读和调音量，按回车也能朗读。发送成功不能确认实际播放。音响服务与脚本的 DDS 域需相同，默认 0，可用 `--domain` 修改。局域网监听时，音响操作需输入启动终端显示的测试码。仅在可信网络使用，网页不加密，测试码不能保护 DDS 网络本身。
@@ -90,22 +90,22 @@ MediaPipe 优先逐人识别。没有人体框或框内没有检测到手时，�
 
 ```bash
 bash third_party/install.sh --yolo
-python3 scripts/vision_web.py --check
-python3 scripts/vision_web.py eth0
+python3 scripts/vision_web.py --check --backend opencv
+python3 scripts/vision_web.py eth0 --backend opencv
 ```
 
 第一条只需安装一次。第二条用空白图检查推理，不连接机器人。第三条启动 [前置相机页面](http://127.0.0.1:8080/)，显示行人框、置信度、检测人数、帧率和 YOLO 耗时。帧率按处理后的画面计算，耗时包含预处理、推理和检测框筛选。近距离判定依据画面占比，不能代替测距。此脚本只调用 Go2 视频服务，不读取手柄、测距或运动状态，也不发送运动指令。与完整看板切换时，先用 Ctrl+C 关闭前一个程序。
 
 ### 完整看板
 
-`python3 scripts/web.py eth0` 单独开启只读看板，浏览器访问 [仪表盘](http://127.0.0.1:8080/) 或 [交互指南](http://127.0.0.1:8080/guide)。`--port 8090` 可更换端口。默认只在本机提供服务。跨电脑推荐 SSH 端口转发。也可以在可信的隔离局域网用 `--host` 指定本机局域网 IP，浏览器访问该 IP 和端口。监控画面没有登录和加密，能连接的人均能看到画面，不要暴露到公网。程序不保存相机录像。
+`python3 scripts/web.py eth0` 单独开启只读看板，浏览器访问 [仪表盘](http://127.0.0.1:8080/) 或 [交互指南](http://127.0.0.1:8080/guide)。`--port 8090` 可更换端口。默认只在本机提供服务。在可信的隔离局域网用 `--lan` 监听所有 IPv4 网卡，浏览器直接访问设备的 IP 和端口。监控画面没有登录和加密，能连接的人均能看到画面，不要暴露到公网。程序不保存相机录像。
 
 - `rt/wirelesscontroller` 提供按键和四轴，`rt/sportmodestate` 提供模式编号、错误码、高度、平移和转向速度。网页「程序指令」表示当前程序最近请求的动作，Move 后三个值依次为 vx、vy、wz。只读模式无法获知其他程序的运动请求。
 - 画面和检测框来自同一帧。只保留最新结果，帧率受硬件影响。无桌面环境请用网页替代 OpenCV 窗口。若视频服务不可用，检查网络、相机服务和其他占用相机的程序。
 
 ## 环境与验证
 
-- 在 Ubuntu 22.04 x86_64 上验证了系统 Python 3.10.12 和独立的 Python 3.8.20，尚未在 Ubuntu 20.04 系统上实测。仅相机、手柄、驾驶和基本监测可运行 `bash third_party/install.sh --basic`。参阅[安装说明](../third_party/README.md)。离线演示只需 Python 标准库。若找不到 Cyclone DDS，参考 [SDK 安装说明](https://github.com/unitreerobotics/unitree_sdk2_python#faq) 配置 `CYCLONEDDS_HOME`。
-- ARM64 未实测。优先在 Python 3.10 的电脑上通过网线运行。Jetson 上的 Python 3.8 需要另备适配平台的 MediaPipe Tasks 轮子，当前 PyPI 不提供对应旧版本。缺少视觉依赖时仍可运行基础脚本。x86_64 的 3.8 通过 [compat.py](../source/hellogo2/compat.py) 延迟解析 MediaPipe 类型注解，不改系统文件。
+- 在 Ubuntu 22.04 x86_64 上验证了系统 Python 3.10.12 和独立的 Python 3.8.20。仅相机、手柄、驾驶和基本监测可运行 `bash third_party/install.sh --basic`。参阅[安装说明](../third_party/README.md)。离线演示只需 Python 标准库。若找不到 Cyclone DDS，参考 [SDK 安装说明](https://github.com/unitreerobotics/unitree_sdk2_python#faq) 配置 `CYCLONEDDS_HOME`。
+- PC2 的 Orin NX、ARM64、Python 3.8.10 已通过两种视觉后端的相机测试。默认 `--backend torch`，YOLOv8n 优先使用 CUDA，手部模型使用 CPU。可指定 `--device cpu` 或 `--device cuda`。单人时用 MediaPipe Hands 跟踪连续人体框，多人或只有手时独立处理。可用 `--backend opencv` 切回旧方案。参阅[性能对比](benchmark.md)。
 - [YOLOv8n ONNX](https://huggingface.co/inference4j/yolov8n) 和 [手势模型](https://ai.google.dev/edge/mediapipe/solutions/vision/gesture_recognizer) 由下载脚本校验，模型和音效不随仓库分发。可在联网电脑准备好 `models/` 后拷到运行目录。
 - `python3 -m unittest discover -s tests` 运行离线测试。完成安装后，`python3 tests/loopback.py` 在本机 lo 的独立 DDS 域 87 模拟状态、运动服务与相机，无需机器人。回环测试不能验证真机固件、动作响应、手柄控制权切换或实际停车距离。
