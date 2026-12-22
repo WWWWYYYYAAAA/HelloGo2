@@ -50,17 +50,47 @@ class HandTests(unittest.TestCase):
                 self.assertEqual(camera["person_gestures"], names)
                 self.assertEqual(camera["gesture_conflict"], all(names))
 
-    def test_distant_participant_is_visible_but_cannot_command(self):
+    def test_gesture_does_not_depend_on_person_box_size(self):
         import numpy as np
 
         detector = Detector.__new__(Detector)
         detector.hands = Mock()
         detector.people = Mock(return_value=[(0, 0, 180, 200, .95), (300, 0, 80, 90, .91)])
-        detector._recognize = Mock(side_effect=[("", ()), ("fist", ())])
+        points = (((.8, .2),) * 21,)
+        detector._recognize = Mock(side_effect=[("", ()), ("fist", points)])
         scene = detector.detect(np.zeros((200, 400, 3), dtype=np.uint8), time.monotonic())
         self.assertTrue(scene.person)
         self.assertEqual(scene.person_gestures, ("", "fist"))
-        self.assertEqual(scene.gesture, "")
+        self.assertEqual(scene.gesture, "fist")
+        self.assertEqual(scene.gesture_box, scene.boxes[1])
+
+    def test_full_frame_without_boxes_and_hand_outside_a_box(self):
+        import numpy as np
+
+        frame = np.zeros((200, 400, 3), dtype=np.uint8)
+        detector = Detector.__new__(Detector)
+        detector.people = Mock(return_value=[])
+        detector.mp = Mock()
+        detector.hands = Mock()
+        detector.last_near = -float("inf")
+        palm = SimpleNamespace(hand_landmarks=[hand(.7)], gestures=[
+            [SimpleNamespace(score=.9, category_name="Open_Palm")]])
+        empty = SimpleNamespace(hand_landmarks=[], gestures=[])
+        detector.hands.recognize.side_effect = [palm, empty, palm, empty, empty]
+        scene = detector.detect(frame, time.monotonic())
+        self.assertEqual(scene.gesture, "palm")
+        self.assertTrue(scene.interaction_target)
+        self.assertFalse(scene.person or scene.boxes)
+        self.assertEqual(scene.hand_landmarks[0][0], (.7, .6))
+        camera = telemetry(Inputs(scene=replace(scene, jpeg=b"frame")), "", "", "")["camera"]
+        self.assertTrue(camera["hands_visible"])
+        self.assertFalse(camera["boxes"] or camera["near"])
+        detector.people.return_value = [(10, 10, 150, 160, .95)]
+        scene = detector.detect(frame, time.monotonic())
+        self.assertEqual(scene.gesture, "palm")
+        self.assertIsNone(scene.gesture_box)
+        self.assertEqual(scene.hand_landmarks[0][0], (.7, .6))
+        self.assertFalse(detector.detect(frame, time.monotonic()).gesture)
 
     def test_gestures(self):
         for labels, gesture in [
@@ -102,8 +132,9 @@ class HandTests(unittest.TestCase):
         held = Inputs(scene=replace(scene, held=True))
         self.assertNotIn("hand_landmarks", telemetry(held, "", "", "")["camera"])
         detector.people.return_value = []
-        self.assertFalse(detector.detect(frame, time.monotonic()).hand_landmarks)
-        detector.hands.recognize.assert_called_once()
+        unboxed = detector.detect(frame, time.monotonic())
+        self.assertEqual(unboxed.hand_landmarks[0][0], (.25, .6))
+        self.assertFalse(unboxed.gesture)
 
 
 class GestureControlTests(unittest.TestCase):
@@ -235,16 +266,45 @@ class GestureControlTests(unittest.TestCase):
                         self.frame(i, gesture, distance=limit+delta)
                     self.assertEqual(getattr(self.sport, method).call_count, int(delta > 0))
 
-    def test_no_person_no_action(self):
+    def test_hand_only_gestures_do_not_require_a_person_or_start_look_up(self):
+        for name, (action, _) in ACTIONS.items():
+            with self.subTest(name=name):
+                self.arm(look=True)
+                for i in range(12, 34):
+                    self.now = t = i / 10
+                    scene = Scene(t, gesture=name, hand_landmarks=(((.3, .4),) * 21,))
+                    self.ctrl.tick(t, Inputs(Pad(t, 0), 4., t, 0, t, scene, attitude=(0., 0.)))
+                self.sport.Pose.assert_not_called()
+                self.sport.Euler.assert_not_called()
+                if name in ("thumbs_up", "thumbs_down"):
+                    getattr(self.sport, action).assert_not_called()
+                    self.assertIn("站位", self.ctrl.status)
+                else:
+                    getattr(self.sport, "Heart" if action == "Love" else action).assert_called_once()
+                self.assertTrue(self.ctrl.interacting)
+
+    def test_hand_alone_can_confirm_after_leveling_but_empty_frame_cannot(self):
         self.arm()
-        for i in range(12, 34):
-            self.now = t = i / 10
-            self.ctrl.tick(t, Inputs(Pad(t, 0), .1, t, 0, t, Scene(t, False, "victory")))
-        self.sport.Dance1.assert_not_called()
-        self.ctrl.pending_gesture = ("victory", t)
-        self.now = t = t + .1
+        self.ctrl.pending_gesture = ("victory", 1.1)
+        self.now = t = 1.2
         self.ctrl.tick(t, Inputs(Pad(t, 0), .1, t, 0, t, Scene(t, False, "")))
         self.sport.Dance1.assert_not_called()
+        self.ctrl.pending_gesture = ("victory", t)
+        self.now = t = 1.3
+        scene = Scene(t, gesture="victory", hand_landmarks=(((.5, .4),) * 21,))
+        self.ctrl.tick(t, Inputs(Pad(t, 0), .1, t, 0, t, scene))
+        self.sport.Dance1.assert_called_once_with()
+
+    def test_fallback_cannot_use_a_bystanders_box_for_a_forward_action(self):
+        self.arm()
+        for i in range(12, 32):
+            self.now = t = i / 10
+            scene = Scene(t, True, "thumbs_up", ((.01, .1, .32, .8, .92),),
+                          hand_landmarks=(((.7, .4),) * 21, ((.9, .4),) * 21),
+                          person_gestures=("",))
+            self.ctrl.tick(t, Inputs(Pad(t, 0), 4., t, 0, t, scene, attitude=(0., 0.)))
+        self.sport.FrontJump.assert_not_called()
+        self.assertIn("站位", self.ctrl.status)
 
     def test_seated_keeps_control_after_recentering_until_long_l1(self):
         self.arm()

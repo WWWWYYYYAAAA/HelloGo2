@@ -74,6 +74,7 @@ const labels = {
  oneAtATime: ['请一次一人','請一次一人','One at a time'],
  inference: ['推理耗时','推論耗時','Inference time'],
  near: ['有人靠近','有人靠近','Person nearby'],
+ handsVisible: ['已检测到手','已偵測到手','Hands detected'],
  clear: ['无人靠近','無人靠近','No one nearby'],
  palm: ['张掌','張掌','Open palm'],
  heart: ['双手比心','雙手比心','Hand heart'],
@@ -117,9 +118,9 @@ const labels = {
  ],
  face: ['面向相机，张开一只手','面向相機，張開一隻手','Face the camera and open one hand'],
  faceText: [
-  '请在各自的蓝框内轮流做手势。多人同时做手势时，Go2 会等待。监控页显示“有人靠近”后，让手掌留在画面中的蓝框内，保持约半秒。抬头后，画面中连续两秒没有人才会自动回正。',
-  '請在各自的藍框內輪流做手勢。多人同時做手勢時，Go2 會等待。監控頁顯示「有人靠近」後，讓手掌留在畫面中的藍框內，保持約半秒。抬頭後，畫面中連續兩秒沒有人才會自動回正。',
-  'Take turns gesturing inside your own blue box. Go2 waits if several people gesture at once. When the dashboard says “Person nearby”, hold your open palm inside the blue box for about half a second. Go2 keeps its head up until no one has been in view for two seconds.'
+  '请轮流做手势。张开手掌保持约半秒，只让手入镜也可以。前跳和前扑需要人体框确认站位。',
+  '請輪流做手勢。張開手掌保持約半秒，只讓手入鏡也可以。前跳和前撲需要人體框確認站位。',
+  'Take turns. Hold an open palm for half a second. Only your hand needs to be visible. Jump and pounce require a person box to check position.'
  ],
  response: ['看回应，再放下手','看回應，再放下手','Wait for Go2 to respond'],
  manualText: [
@@ -270,10 +271,14 @@ const messages = {
  '保持抬头，等待手势':['保持抬頭，等待手勢','Holding head up. Waiting for a gesture.'],
  '暂未看到行人，保持互动':['暫時未看到行人，保持互動','Person out of view. Gesture mode stays on.'],
  '行人靠近，等待手势':['行人靠近，等待手勢','Person nearby. Waiting for a gesture.'],
+ '已检测到手，等待手势':['已偵測到手，等待手勢','Hands detected. Waiting for a gesture.'],
  '多人同时做手势，请一次一人':['多人同時做手勢，請一次一人','Multiple people gesturing. Please take turns.'],
  '已识别舞蹈手势，舞蹈未启用':['已辨識舞蹈手勢，舞蹈未啟用','Dance gesture detected. Dancing is off.'],
  '已识别前跳或前扑，仅预览':['已辨識前跳或前撲，僅預覽','Jump or pounce detected. Preview only.'],
- '前跳或前扑条件未满足，请放下手':['前跳或前撲條件未滿足，請放下手','Jump or pounce blocked. Lower your hands.'],
+ '前向动作未执行，无法确认单人站位':['前向動作未執行，無法確認單人站位','Jump or pounce blocked. Cannot verify one person’s position.'],
+ '前向动作未执行，前方有人':['前向動作未執行，前方有人','Jump or pounce blocked. Person in the path.'],
+ '前向动作未执行，前方距离不足或未知':['前向動作未執行，前方距離不足或未知','Jump or pounce blocked. Front clearance is insufficient or unknown.'],
+ '前向动作未执行，机身尚未站稳或回正':['前向動作未執行，機身尚未站穩或回正','Jump or pounce blocked. Go2 is moving or tilted.'],
  '等待站稳，长按 L1 退出互动':['等待站穩，長按 L1 退出互動','Waiting for Go2 to stand steady. Hold L1 to exit.'],
  '坐姿保持，松拳 5 秒后起身':['坐姿保持，鬆拳 5 秒後起身','Seated. Release your fist for 5 seconds to stand up.'],
  '松拳计时中，重新握拳可取消起身':['鬆拳計時中，重新握拳可取消起身','Standing up soon. Make a fist again to cancel.'],

@@ -32,7 +32,7 @@ Replace `eth0` with the network interface connected to Go2. Run one script at a 
 
 *The dashboard recognized a hand heart in an AI-generated image. Device readings and frame rate are simulated.*
 
-Open the [dashboard](http://127.0.0.1:8080/). Each person gets a separate box. Take turns gesturing inside your box. If two people gesture at once, Go2 waits until only one is gesturing. **MediaPipe** toggles the hand skeletons. The [interaction guide](http://127.0.0.1:8080/guide) shows all nine gestures. The dashboard opens in English and also supports Simplified and Traditional Chinese.
+Open the [dashboard](http://127.0.0.1:8080/). You can practice with just your hands in view. Go2 waits when it detects multiple people gesturing. Jump and pounce still require a person box to check position. **MediaPipe** toggles the hand skeletons. The [interaction guide](http://127.0.0.1:8080/guide) shows all nine gestures. The dashboard opens in English and also supports Simplified and Traditional Chinese.
 
 `web_test.py` shows the camera, gestures, controller and robot state without sending motion commands. The controller stays active. **Speaker** uses the built-in speaker by default (0–10). Select the [external speaker](tools/README.md) (0–200%) there or start with `--speaker external`.
 
@@ -61,7 +61,7 @@ Go2’s built-in speaker integration was inspired by [unitree_webrtc_connect](ht
 
 **Sit and stand.** Raise one fist to sit. If the camera sees no fist for five seconds, HelloGo2 asks Go2 to stand up. Make a fist again during the countdown to restart the timer. Gesture mode stays on.
 
-In gesture mode, Go2 looks up when someone approaches and levels out after two seconds without a person in view. Between actions, moving a stick immediately switches to manual control. Center the sticks and keep Go2 still for half a second to resume. Tap R2 alone during Dance 1 or Dance 2 to request a stop. Release it, lower your hands and wait for Go2 to stand still. This is not an emergency stop.
+In gesture mode, Go2 looks up when someone approaches and levels out after two seconds without a person or hands in view. Between actions, moving a stick immediately switches to manual control. Center the sticks and keep Go2 still for half a second to resume. Tap R2 alone during Dance 1 or Dance 2 to request a stop. Release it, lower your hands and wait for Go2 to stand still. This is not an emergency stop.
 
 **Jump and pounce are enabled by default. Gesture distance checks are off.** Clear the landing area first. For a classroom, start with `--no-forward --gesture-clearance`. Under **Gesture settings** on the main dashboard, adjust both switches and set the two distance thresholds in meters. Click **Apply settings**. Changes last until restart. Driving and route checks stay active.
 

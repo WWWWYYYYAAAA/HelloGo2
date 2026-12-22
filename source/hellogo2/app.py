@@ -157,6 +157,7 @@ def run(args):
                 status, command = controller.status, session.command
                 if web:
                     web.interacting = controller.interacting
+                    web.action_locked = controller.interacting and bool(controller.action)
                     web.expected = controller.expected
                 if status != last_status:
                     detail = f"（当前 {inputs.distance:.2f} m）" if status.startswith(("前方距离不足", "请保持周围空旷")) else ""

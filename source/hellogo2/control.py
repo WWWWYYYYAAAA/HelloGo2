@@ -50,16 +50,22 @@ class GestureSettings:
             raise ValueError("前跳和前扑的距离不能小于普通动作距离")
 
 
-def forward_clear(inputs, now, settings):
-    """前跳和前扑始终要求画面中只有一个侧边目标、机身静止且水平。"""
+def forward_block_reason(inputs, now, settings):
+    """显示前向动作没有执行的具体原因。"""
     scene = inputs.scene
-    if settings.gesture_clearance and (not inputs.has_range(now) or inputs.within(settings.forward_distance)):
-        return False
-    if not (scene and scene.person and len(scene.boxes) == 1 and inputs.still
-            and len(inputs.attitude) == 2 and all(abs(a) <= .05 for a in inputs.attitude)):
-        return False
+    if not settings.allow_forward:
+        return "已识别前跳或前扑，仅预览"
+    if (not scene or not scene.person or len(scene.boxes) != 1
+            or (scene.hand_landmarks and scene.gesture_box is None)):
+        return "前向动作未执行，无法确认单人站位"
     x, _, width, _, _ = scene.boxes[0]
-    return x + width <= .35 or x >= .65
+    if not (x + width <= .35 or x >= .65):
+        return "前向动作未执行，前方有人"
+    if settings.gesture_clearance and (not inputs.has_range(now) or inputs.within(settings.forward_distance)):
+        return "前向动作未执行，前方距离不足或未知"
+    if not (inputs.still and len(inputs.attitude) == 2 and all(abs(a) <= .05 for a in inputs.attitude)):
+        return "前向动作未执行，机身尚未站稳或回正"
+    return ""
 
 
 def load_route(path):
@@ -125,7 +131,7 @@ class Inputs:
     attitude: tuple = ()
     remote: Optional[Pad] = None
 
-    def sport_fault(self, now, expected=None, *, sitting=False):
+    def sport_fault(self, now, expected=None, *, interacting=False, action_locked=False):
         if not 0 <= now - self.sport_stamp <= 0.5:
             return "等待运动状态"
         if self.error == 0:
@@ -134,18 +140,24 @@ class Inputs:
         # 只在本机验证过的手柄链路和站姿下兼容，保留原始状态值。
         if self.mode == 0 and self.error in (1001, 1002, 1004, 2006):
             return "请先用手柄让 Go2 站稳并进入行走模式"
+        # 参考工程的动作锁期间由固件执行动作。瞬时运动模式、机身高度和 IMU 读数
+        # 不得在此处触发 StopMove 或 SwitchJoystick。
+        if action_locked:
+            return ""
         if self.mode != 0 or (self.error not in (100, 1013)
                               and self.error != expected):
             return f"运动状态不允许接管 ({self.error})"
         if not (self.remote and self.remote.linked and 0 <= now - self.remote.stamp <= 0.30):
             return "等待手柄连接确认"
-        # Sit 时机身可能低于站立高度。恢复互动前另行确认站姿。
-        min_height = 0.0 if sitting else 0.20
-        if not (min_height <= self.height <= 0.45 and len(self.attitude) == 2
-                and all(math.isfinite(angle) for angle in self.attitude)
-                and all(math.isfinite(v) for v in self.velocity)):
+        if not interacting and not (0.20 <= self.height <= 0.45 and self.valid_motion):
             return "请检查机身高度和姿态"
         return ""
+
+    @property
+    def valid_motion(self):
+        return (math.isfinite(self.height) and len(self.attitude) == 2
+                and all(math.isfinite(a) for a in self.attitude)
+                and all(math.isfinite(v) for v in self.velocity))
 
     @property
     def still(self):
@@ -164,14 +176,14 @@ class Inputs:
         return self.control_fault(now, expected) or self.perception_fault(
             now, need_camera, require_clearance)
 
-    def control_fault(self, now, expected=None, *, sitting=False):
+    def control_fault(self, now, expected=None, *, interacting=False, action_locked=False):
         if not self.pad or not 0 <= now - self.pad.stamp <= 0.30:
             return "等待手柄"
         if self.pad.via_state and not self.pad.linked:
             return "等待手柄连接确认"
         if not all(math.isfinite(x) and abs(x) <= 1 for x in self.pad.axes):
             return "摇杆数据异常"
-        return self.sport_fault(now, expected, sitting=sitting)
+        return self.sport_fault(now, expected, interacting=interacting, action_locked=action_locked)
 
     def has_range(self, now):
         return (0 <= now - self.range_stamp <= 0.5 and math.isfinite(self.distance)
@@ -230,6 +242,7 @@ class Controller:
 
     def _reset_route(self):
         self.fist_absent_since = None
+        self.forward_reason = ""
         self.dance_stopping = False
         self.stop_code = None
         self.settled_since = None
@@ -460,7 +473,9 @@ class Controller:
             elif self.session.moving:
                 expected = 1005
         self.expected = expected
-        fault = inputs.control_fault(now, expected, sitting=sitting)
+        interacting = self.session.active and not self.drive
+        action_locked = interacting and busy and bool(self.action)
+        fault = inputs.control_fault(now, expected, interacting=interacting, action_locked=action_locked)
         if self.manual_override:
             self._manual_tick(inputs, fault, dt)
             return
@@ -470,7 +485,7 @@ class Controller:
                         and not self.drive and not self.session.moving)
         idle = not self.drive and not self.travels and not self.session.active
         in_gesture = self.session.active and (self.pending_gesture is not None
-                                              or (inputs.scene and inputs.scene.person))
+                                              or (inputs.scene and inputs.scene.interaction_target))
         if self.travels and self.session.moving and not inputs.has_range(now):
             self.route_stopped = True
         need_range = self.drive or self.settings.gesture_clearance or (self.travels and not in_gesture)
@@ -588,6 +603,11 @@ class Controller:
             self._cancel("已退出手势互动")
             return
         self._set_interaction(True)
+        if inputs.error and not inputs.valid_motion and not action_locked:
+            # 等待有效数据，不因单帧坏值退出互动或启动下一个动作。
+            self.fist_absent_since = self.settled_since = None
+            self._wait_for_data(now, "等待运动状态")
+            return
         if self.dance_stopping:
             self._wait_dance_stop(inputs, pending, now)
             return
@@ -636,7 +656,7 @@ class Controller:
             self._confirm_gesture(inputs, now)
             return
         was_tilted = self.session.tilted
-        if scene.person:
+        if scene.interaction_target:
             self.empty_since = None
             self._interact(inputs, now)
         elif self.last_seen is not None and self._hold_for_person(scene, now):
@@ -802,12 +822,12 @@ class Controller:
     def _interact(self, inputs, now):
         scene = inputs.scene
         self.session.move(ZERO)
-        self.status = "行人靠近，等待手势"
+        self.status = "行人靠近，等待手势" if scene.person else "已检测到手，等待手势"
         self.last_seen = now
         if scene.gesture_conflict:
             self._wait_for_one_person()
             return
-        if self.look and not self.responded:
+        if self.look and not self.responded and (scene.person or self.session.pose_started is not None):
             self._look(inputs, now)
             if self.session.pose_started is not None and not self.session.tilted:
                 return
@@ -817,6 +837,7 @@ class Controller:
             self.gesture_since = None
             return
         if scene.gesture != self.gesture or self._changed_person(scene):
+            self.forward_reason = ""
             self.gesture = scene.gesture
             self.gesture_since = scene.stamp
             self.gesture_box = scene.gesture_box
@@ -824,6 +845,8 @@ class Controller:
             self.responded = False
             return
         if self.responded:
+            if self.forward_reason:
+                self.status = self.forward_reason
             return
         forward = self.gesture in FORWARD
         if forward and not self.settings.allow_forward:
@@ -841,10 +864,12 @@ class Controller:
             self.status = "回正并确认测距" if self.settings.gesture_clearance else "回正并确认姿态"
             return
         self.session.level()
-        if forward and not forward_clear(inputs, now, self.settings):
-            self.responded = True
-            self.status = "前跳或前扑条件未满足，请放下手"
-            return
+        if forward:
+            reason = forward_block_reason(inputs, now, self.settings)
+            if reason:
+                self.responded = True
+                self.status = self.forward_reason = reason
+                return
         self._perform(action, seconds, now)
 
     def _confirm_gesture(self, inputs, now):
@@ -864,13 +889,14 @@ class Controller:
             self.status = "回正并确认测距" if self.settings.gesture_clearance else "回正并确认姿态"
             return
         self.pending_gesture = None
-        if gesture in FORWARD and (not self.settings.allow_forward or scene.gesture != gesture
-                                   or not forward_clear(inputs, now, self.settings)):
-            self.responded = True
-            self.status = "前跳或前扑条件未满足，请放下手"
-            return
+        if gesture in FORWARD:
+            reason = forward_block_reason(inputs, now, self.settings)
+            if reason or scene.gesture != gesture:
+                self.responded = True
+                self.status = self.forward_reason = reason or "请放下手后重试"
+                return
         # 标志在抬头时已确认。回正改变取景，不要求再识别一次同一手势。
-        if (not (scene.person or scene.boxes) or scene.gesture not in ("", gesture)
+        if (not (scene.interaction_target or scene.boxes) or scene.gesture not in ("", gesture)
                 or self._changed_person(scene) or (len(scene.boxes) > 1 and not scene.gesture)
                 or (self.blocked and gesture != "palm")):
             self.gesture = ""

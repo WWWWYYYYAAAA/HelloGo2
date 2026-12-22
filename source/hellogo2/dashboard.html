@@ -205,7 +205,7 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
    <ol>
     <li><strong data-i18n="prepare">先请老师准备场地</strong><p data-i18n="prepareText">让 Go2 在空旷处站稳。由老师操作手柄，确认可以独立停止机器人，再启动手势互动程序。</p></li>
     <li><strong data-i18n="hold">长按 L1 一秒进入互动</strong><p data-i18n="holdText">运行 main.py 时，先松开所有按键，让摇杆回中。单独长按 L1 一秒，看到“手势互动中”后松手。音响会提示“Gesture mode on”。松手后互动和已加载的轨迹会继续。</p></li>
-    <li><strong data-i18n="face">面向相机，张开一只手</strong><p data-i18n="faceText">一次一人，在老师划定的位置举手。监控页显示“有人靠近”后，让手掌留在画面中的蓝框内，保持约半秒。</p></li>
+    <li><strong data-i18n="face">面向相机，张开一只手</strong><p data-i18n="faceText">一次一人，张开手掌保持约半秒。只让手入镜也能识别普通手势。</p></li>
     <li><strong data-i18n="response">看回应，再放下手</strong><p data-i18n="responseText">等 Go2 完成动作，放下手让识别结果回到“无”，再做下一次手势。</p></li>
    </ol>
    <p class="warning" data-i18n="manualText">空闲时推杆切换到原厂手动，摇杆回中且站稳半秒后恢复互动。</p>
@@ -529,7 +529,7 @@ function camera(c){
  if(!c || c.held || !c.has_gestures)$('hands').width=0;
  const detected=c && c.has_yolo!==false;
  put('people',detected ? c.boxes.length+(localeIndex===2?'':' 人'):null);
- put('near',detected ? (t(c.near?'near':'clear')):null);
+ put('near',detected ? t(c.near?'near':c.hands_visible?'handsVisible':'clear'):null);
  $('near').style.color=c?.near?'#c96100':'';
  const shown=c?.person_gestures?.find(Boolean);
  put('gesture',!c?null:vision?Math.round(c.inference_ms)+' ms':c.has_gestures===false?t('unavailable'):

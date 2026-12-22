@@ -42,14 +42,16 @@ def number(value):
     return round(value, 3) if math.isfinite(value) else None
 
 
-def telemetry(inputs, status, command, interface, after="", expected=None):
+def telemetry(inputs, status, command, interface, after="", expected=None, *, interacting=False,
+              action_locked=False):
     now = time.monotonic()
     pad, scene = inputs.pad, inputs.scene
     state = dict(interface=interface, status=status, command=command,
                  sport=None, pad=None, distance=None, camera=None)
     if now - inputs.sport_stamp <= 0.5:
         state["sport"] = dict(mode=inputs.mode, error=inputs.error, height=number(inputs.height),
-                              ready=not inputs.sport_fault(now, expected),
+                              ready=not inputs.sport_fault(now, expected, interacting=interacting,
+                                                           action_locked=action_locked),
                               pitch=number(math.degrees(inputs.attitude[1])) if len(inputs.attitude) == 2 else None,
                               velocity=[number(x) for x in inputs.velocity])
     if now - inputs.range_stamp <= 0.5:
@@ -65,7 +67,8 @@ def telemetry(inputs, status, command, interface, after="", expected=None):
                       held=scene.held,
                       inference_ms=number(scene.inference_ms),
                       has_yolo=scene.has_yolo, has_gestures=scene.has_gestures,
-                      near=scene.person, gesture=scene.gesture)
+                      near=scene.person, hands_visible=bool(scene.hand_landmarks) and not scene.held,
+                      gesture=scene.gesture)
         if after != camera["stamp"]:
             camera["image"] = base64.b64encode(scene.jpeg).decode("ascii")
             if scene.has_gestures and not scene.held:
@@ -205,12 +208,14 @@ class Handler(BaseHTTPRequestHandler):
             data["streaming"] = bool(scene and not scene.held and time.monotonic() - scene.stamp <= 0.75 and scene.jpeg)
             if time.monotonic() - inputs.sport_stamp <= 0.5:
                 data["sport"] = dict(error=inputs.error, ready=not inputs.sport_fault(
-                    time.monotonic(), self.server.expected))
+                    time.monotonic(), self.server.expected, interacting=self.server.interacting,
+                    action_locked=self.server.action_locked))
             content = json.dumps(data).encode()
             mime = "application/json"
         elif url.path == "/api/state":
             after = parse_qs(url.query).get("after", [""])[0]
-            data = telemetry(*self.server.latest, after=after, expected=self.server.expected)
+            data = telemetry(*self.server.latest, after=after, expected=self.server.expected,
+                             interacting=self.server.interacting, action_locked=self.server.action_locked)
             data["interacting"] = self.server.interacting
             if self.server.gesture_settings is not None:
                 with self.server.gesture_lock:
@@ -261,6 +266,7 @@ def serve(host, port, interface, initial, program="monitor", dance=False, *, spe
         server.languages = LANGUAGES.read_bytes()
         server.program = program
         server.interacting = False
+        server.action_locked = False
         server.expected = None
         server.dance = dance
         server.gesture_settings = None

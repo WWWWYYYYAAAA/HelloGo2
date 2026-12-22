@@ -187,6 +187,31 @@ class Go2Inputs(unittest.TestCase):
             self.frame(gesture="palm")
         self.assertEqual(self.sport.method_calls, [call.Heart(), call.Hello()])
 
+    def test_love_and_scrape_stay_locked_across_posture_changes(self):
+        for gesture, action in (("heart", "Heart"), ("two_fists", "Scrape")):
+            with self.subTest(gesture=gesture):
+                self.ctrl = Controller(self.session, [(ZERO, 1)])
+                self.frame(direct=True)
+                self.enter()
+                getattr(self.sport, action).return_value = 0
+                self.sport.reset_mock()
+                for _ in range(12):
+                    self.frame(gesture=gesture)
+                self.assertEqual(self.ctrl.status, "等待动作完成")
+                for code, height, pitch in ((100, .13, -.6), (1006, .55, .7), (2005, .0, 0.),
+                                            (2005, math.nan, math.nan), (100, .18, .1)):
+                    x = self.frame(code=code, height=height, pitch=pitch, speed=.23)
+                    self.assertTrue(self.ctrl.interacting and self.session.active)
+                    self.assertTrue(telemetry(x, "", "", "", interacting=True,
+                                              action_locked=True)["sport"]["ready"])
+                for _ in range(195):
+                    self.frame()
+                self.assertTrue(self.ctrl.interacting)
+                self.assertEqual(self.sport.method_calls, [getattr(call, action)()])
+                for _ in range(23):
+                    self.frame(L1, direct=True)
+                self.assertFalse(self.session.active)
+
     def test_all_gestures_wait_for_motion_feedback_and_allow_l1_exit(self):
         for gesture, (action, _) in ACTIONS.items():
             with self.subTest(gesture=gesture):
@@ -307,7 +332,8 @@ class Go2Inputs(unittest.TestCase):
         self.start_sit()
         for _ in range(100):
             self.frame(code=1007, height=.16, gesture="fist")
-        for scene in (Scene(0, held=True), Scene(0, person_gestures=("", "fist")),
+        for scene in (Scene(0, gesture="fist", hand_landmarks=(((.3, .4),) * 21,)),
+                      Scene(0, held=True), Scene(0, person_gestures=("", "fist")),
                       Scene(0, person_gestures=("palm", "heart")), Scene(0, has_gestures=False)):
             for _ in range(98):
                 self.frame(code=1007, height=.16)
@@ -672,7 +698,11 @@ class Go2Inputs(unittest.TestCase):
         self.frame()
         self.enter()
         self.frame(pitch=math.nan)
-        self.assertFalse(self.ctrl.interacting)
+        self.assertTrue(self.ctrl.interacting)
+        self.assertEqual(self.ctrl.status, "等待运动状态")
+        self.frame(height=.17)
+        self.assertEqual(self.ctrl.status, "原地等待行人")
+        self.sport.SwitchJoystick.assert_called_once_with(False)
 
     def test_hold_until_two_seconds_of_empty_frames(self):
         self.pose_without_range()

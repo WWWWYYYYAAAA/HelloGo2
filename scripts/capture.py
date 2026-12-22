@@ -41,7 +41,7 @@ class Capture:
             print("已确认抬头，5 秒后开始采集。", flush=True)
         if (not scene or scene.stamp < self.ready_at or not 0 <= now - scene.stamp <= .75
                 or scene.held or not scene.jpeg or not scene.hand_landmarks
-                or scene.gesture not in ACTIONS or len(scene.boxes) != 1 or self.pending):
+                or scene.gesture not in ACTIONS or len(scene.boxes) > 1 or self.pending):
             return
         name = scene.gesture
         if scene.stamp - self.last.get(name, -10) < .45:

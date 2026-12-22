@@ -24,12 +24,18 @@ class Scene:
     person_gestures: tuple = ()  # 与 boxes 一一对应。gesture 仅表示可供控制器使用的唯一手势。
 
     @property
+    def interaction_target(self):
+        # 近处有人时可抬头，只有手时也可直接互动。不要虚构行人框。
+        return self.person or bool(self.hand_landmarks or self.gesture)
+
+    @property
     def gesture_conflict(self):
-        return sum(bool(name) for name in self.person_gestures) > 1
+        return ((not self.boxes and len(self.hand_landmarks) > 2)
+                or sum(bool(name) for name in self.person_gestures) > 1)
 
     @property
     def gesture_box(self):
-        if self.gesture and self.person_gestures:
+        if self.gesture and self.gesture in self.person_gestures:
             return self.boxes[self.person_gestures.index(self.gesture)]
         return None
 
@@ -83,7 +89,7 @@ class Detector:
         vision = mp.tasks.vision
         options = vision.GestureRecognizerOptions(
             base_options=mp.tasks.BaseOptions(model_asset_path=str(directory / "gesture_recognizer.task")),
-            num_hands=2)
+            num_hands=3)  # 第三只手用于发现无人体框时的多人冲突，不参与配对。
         self.hands = stack.enter_context(vision.GestureRecognizer.create_from_options(options))
 
     def people(self, frame):
@@ -128,7 +134,7 @@ class Detector:
             self.last_near = stamp
         scene = Scene(stamp, bool(near), boxes=boxes, inference_ms=inference_ms,
                       has_gestures=self.hands is not None)
-        if self.hands is None or not people:
+        if self.hands is None:
             return scene
         # 每个框独立识别至多两只手，不把不同人的手拼成双手指令。
         gestures, landmarks = [], []
@@ -138,8 +144,16 @@ class Detector:
             landmarks.extend(hands)
         participants = [i for i, name in enumerate(gestures) if name]
         gesture = ""
-        if len(participants) == 1 and participants[0] in near:
+        if len(participants) == 1:
             gesture = gestures[participants[0]]
+        if not landmarks or (len(people) == 1 and not gesture):
+            # YOLO 漏检、只有手入镜或手在人体框外时，改用整帧坐标。
+            # 单框裁切截断手指时也尝试整帧，但不能把双手降级成单手指令。
+            name, full_hands = self._recognize(frame, (0, 0, width, height, None))
+            if len(full_hands) > len(landmarks) or (name and len(full_hands) == len(landmarks)):
+                gesture, landmarks = name, full_hands
+            if len(people) > 1 and len(landmarks) > 1:
+                gesture = ""
         return replace(scene, gesture=gesture, person_gestures=tuple(gestures),
                        hand_landmarks=tuple(landmarks))
 
