@@ -283,16 +283,55 @@ class GestureControlTests(unittest.TestCase):
                     getattr(self.sport, "Heart" if action == "Love" else action).assert_called_once()
                 self.assertTrue(self.ctrl.interacting)
 
-    def test_hand_alone_can_confirm_after_leveling_but_empty_frame_cannot(self):
+    def test_confirmed_gesture_survives_empty_frame_or_another_sign(self):
+        for sign in ("", "fist", "victory"):
+            with self.subTest(sign=sign):
+                self.arm()
+                self.ctrl.pending_gesture = ("victory", 1.1)
+                for i in range(12, 63):
+                    self.now = t = i / 10
+                    scene = Scene(t, gesture=sign)
+                    self.ctrl.tick(t, Inputs(Pad(t, 0), 1., t, 0, t, scene,
+                                             attitude=(0., -.1 if i < 60 else 0.)))
+                    if i < 60:
+                        self.sport.Dance1.assert_not_called()
+                self.sport.Dance1.assert_called_once_with()
+                self.sport.Sit.assert_not_called()
+                self.assertIsNone(self.ctrl.pending_gesture)
+
+    def test_level_timeout_drops_action_at_five_seconds(self):
         self.arm()
-        self.ctrl.pending_gesture = ("victory", 1.1)
-        self.now = t = 1.2
-        self.ctrl.tick(t, Inputs(Pad(t, 0), .1, t, 0, t, Scene(t, False, "")))
+        self.ctrl.pending_gesture = ("heart", 1.1)
+        for i in range(12, 64):
+            self.frame(i, "", pitch=-.1 if i < 62 else 0.)
+        self.sport.Heart.assert_not_called()
+        self.assertIsNone(self.ctrl.pending_gesture)
+
+    def test_one_or_two_missed_camera_frames_keep_hold_time(self):
+        for misses in (1, 2, 3):
+            with self.subTest(misses=misses):
+                self.arm()
+                for i in range(12, 15):
+                    self.frame(i, "heart")
+                for i in range(15, 15 + misses):
+                    for _ in range(5):  # 同一帧被控制循环重复读取
+                        self.now = t = i / 10
+                        self.ctrl.tick(t, Inputs(Pad(t, 0), 2., t, 0, t, Scene(t, i % 2 == 0)))
+                    self.sport.Heart.assert_not_called()
+                self.frame(15 + misses, "heart")
+                self.assertEqual(self.sport.Heart.call_count, int(misses < 3))
+                for i in range(16 + misses, 28):
+                    self.frame(i, "heart")
+                self.sport.Heart.assert_called_once_with()
+
+    def test_different_gesture_before_confirmation_starts_new_timer(self):
+        self.arm()
+        for i, name in enumerate(["heart", "heart", "heart", "", "victory", "victory"], 12):
+            self.frame(i, name)
+        self.sport.Heart.assert_not_called()
         self.sport.Dance1.assert_not_called()
-        self.ctrl.pending_gesture = ("victory", t)
-        self.now = t = 1.3
-        scene = Scene(t, gesture="victory", hand_landmarks=(((.5, .4),) * 21,))
-        self.ctrl.tick(t, Inputs(Pad(t, 0), .1, t, 0, t, scene))
+        for i in range(18, 24):
+            self.frame(i, "victory")
         self.sport.Dance1.assert_called_once_with()
 
     def test_fallback_cannot_use_a_bystanders_box_for_a_forward_action(self):

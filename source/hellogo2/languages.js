@@ -1,7 +1,7 @@
 // 本地语言表。每行依次为简体中文、繁體中文、English。
 const locales = ['zh-CN', 'zh-TW', 'en'];
 const labels = {
- interactionOn: ['手势互动中 · 再长按 L1 一秒退出','手勢互動中 · 再長按 L1 一秒退出','Gesture mode on · Hold L1 for 1s to exit'],
+ interactionOn: ['手势互动中 · 再长按 L1 一秒退出','手勢互動中 · 再長按 L1 一秒退出','Gesture mode · Hold L1 for 1s to exit'],
  voiceTitle: ['音响','音響','Speaker'],
  speakerOutput: ['声音输出','聲音輸出','Speaker output'],
  builtinSpeaker: ['机身喇叭','機身喇叭','Go2 speaker'],
@@ -112,9 +112,9 @@ const labels = {
  ],
  hold: ['长按 L1 一秒进入互动','長按 L1 一秒進入互動','Hold L1 for one second to enter gesture mode'],
  holdText: [
-  '运行 main.py 时，先松开所有按键，让摇杆回中。单独长按 L1 一秒，看到“手势互动中”后松手。音响会提示“Gesture mode on”。松手后互动和已加载的轨迹会继续。',
-  '執行 main.py 時，先放開所有按鍵，讓搖桿回到中央。單獨長按 L1 一秒，看到「手勢互動中」後放手。音響會提示「Gesture mode on」。放手後互動與已載入的路徑會繼續。',
-  'In main.py, release all buttons and center the sticks. Hold only L1 for one second. Release it when the dashboard shows “Gesture mode on”. The speaker announces the change. Interaction and any loaded route continue after release.'
+  '运行 main.py 时，先松开所有按键，让摇杆回中。单独长按 L1 一秒，看到“手势互动中”后松手。音响会提示“Gesture mode”。松手后互动和已加载的轨迹会继续。',
+  '執行 main.py 時，先放開所有按鍵，讓搖桿回到中央。單獨長按 L1 一秒，看到「手勢互動中」後放手。音響會提示「Gesture mode」。放手後互動與已載入的路徑會繼續。',
+  'In main.py, release all buttons and center the sticks. Hold only L1 for one second. Release it when the dashboard shows “Gesture mode”. The speaker announces the change. Interaction and any loaded route continue after release.'
  ],
  face: ['面向相机，张开一只手','面向相機，張開一隻手','Face the camera and open one hand'],
  faceText: [
@@ -124,9 +124,9 @@ const labels = {
  ],
  response: ['看回应，再放下手','看回應，再放下手','Wait for Go2 to respond'],
  manualText: [
-  '空闲时推杆会立即交给原厂手柄。松开按键，摇杆回中且站稳半秒后自动恢复互动。动作期间推杆不会切换模式，动作结束后请先回中。',
-  '待命時推動搖桿會立即交給原廠手把。放開按鍵，搖桿回中且站穩半秒後自動恢復互動。動作期間推桿不會切換模式，動作結束後請先回中。',
-  'Between actions, moving a stick immediately gives control to the controller. Release all buttons and center the sticks. Gestures resume after Go2 stands still for half a second. Stick input during an action is ignored until you center the sticks.'
+  '空闲时推杆会立即切换到速度模式。松开按键，摇杆回中且站稳半秒后自动恢复互动。动作期间推杆不会切换模式，动作结束后请先回中。',
+  '待命時推動搖桿會立即切換到速度模式。放開按鍵，搖桿回中且站穩半秒後自動恢復互動。動作期間推桿不會切換模式，動作結束後請先回中。',
+  'Between actions, moving a stick immediately switches to speed mode. Release all buttons and center the sticks. Gestures resume after Go2 stands still for half a second. Stick input during an action is ignored until you center the sticks.'
  ],
  responseText: [
   '等 Go2 完成动作，放下手让识别结果回到“无”，再做下一次手势。',
@@ -155,9 +155,9 @@ const labels = {
  ],
  finish: ['结束互动','結束互動','Ending the interaction'],
  finishText: [
-  '松开后再单独长按 L1 一秒请求停车并退出。短按不会退出。音响会提示“Gesture mode off”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。',
-  '放開後再單獨長按 L1 一秒要求停止並退出。短按不會退出。音響會提示「Gesture mode off」。確認動作結束且控制權已交回手把後再靠近。關閉網頁不會停止機器人。',
-  'Release L1, then hold it alone again for one second to request a stop and exit. A tap will not exit. The speaker announces “Gesture mode off”. Wait for the action to finish and control to return to the controller before approaching. Closing this page will not stop the robot.'
+  '松开后再单独长按 L1 一秒请求停车并退出。短按不会退出。音响会提示“Speed mode”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。',
+  '放開後再單獨長按 L1 一秒要求停止並退出。短按不會退出。音響會提示「Speed mode」。確認動作結束且控制權已交回手把後再靠近。關閉網頁不會停止機器人。',
+  'Release L1, then hold it alone again for one second to request a stop and exit. A tap will not exit. The speaker announces “Speed mode”. Wait for the action to finish and control to return to the controller before approaching. Closing this page will not stop the robot.'
  ],
  gestures: ['手势与动作','手勢與動作','Gestures and actions'],
  stretch: ['伸懒腰','伸懶腰','Stretch'],
@@ -181,7 +181,7 @@ const labels = {
  pointUp: ['双手食指同时向上','雙手食指同時向上','Point both index fingers up'],
  dance1: ['舞蹈一','舞蹈一','Dance 1'],
  dance2: ['舞蹈二','舞蹈二','Dance 2'],
- danceOn: ['舞蹈已开启。单按 R2 请求停舞，松开按键并放下手。长按 L1 一秒退出互动。','舞蹈已開啟。單按 R2 要求停舞，放開按鍵並放下手。長按 L1 一秒退出互動。','Dancing is on. Tap R2 alone to request a stop, then release it and lower your hands. Hold L1 for one second to exit gesture mode.'],
+ danceOn: ['单按 R1 停舞并停止音乐，保持手势互动。松开按键，放下手。长按 L1 一秒退出互动。','單按 R1 停舞並停止音樂，保持手勢互動。放開按鍵，放下手。長按 L1 一秒退出互動。','Tap R1 to stop dancing and music. Gesture mode stays on. Release R1 and lower your hands. Hold L1 for one second to exit.'],
  danceOff: ['当前程序未启用舞蹈。','目前程式未啟用舞蹈。','Dancing is off in this session.'],
  driving: ['用手柄驾驶','用手把駕駛','Drive with the controller'],
  drivingText: [
@@ -213,7 +213,7 @@ const labels = {
   'Monitoring only. You can see detections, but Go2 will not respond to gestures.'
  ],
  program_capture: ['长按 L1 进入或退出采集。Go2 会抬头，手势只保存图片。','長按 L1 進入或退出採集。Go2 會抬頭，手勢只儲存圖片。','Hold L1 to start or stop capture. Go2 looks up. Gestures save photos only.'],
- program_main: ['由老师用手柄切换互动模式。网页可调节音量。','由老師用手把切換互動模式。網頁可調整音量。','Your teacher switches gesture mode with L1. Use the dashboard to adjust speaker volume.'],
+ program_main: ['由老师用手柄切换互动模式。网页可输入文字试音、切换喇叭和调节音量。','由老師用手把切換互動模式。網頁可輸入文字試音、切換喇叭和調整音量。','Your teacher switches gesture mode with L1. Use the dashboard to try text to speech, choose a speaker and adjust volume.'],
  program_drive: ['当前为低速驾驶。由手柄控制移动，手势不会触发动作。','目前為低速駕駛。由手把控制移動，手勢不會觸發動作。','Low-speed driving. Use the controller to move. Gestures will not trigger actions.'],
  program_vision: ['当前仅测试相机和 YOLO 行人检测，不读取手柄或控制机器人。','目前僅測試相機與 YOLO 行人偵測，不讀取手把或控制機器人。','Camera and YOLO test. This program only detects people. It neither reads the controller nor commands Go2.'],
  noService: ['未连接到服务，请先检查终端中的程序。','未連線到服務，請先檢查終端機中的程式。','Service unavailable. Check the program in the terminal.']
@@ -221,7 +221,7 @@ const labels = {
 
 // 只在网页翻译服务端消息，SDK 方法名、数值和按键名保持原样。
 const messages = {
- '已退出手势互动':['已退出手勢互動','Gesture mode off'],
+ '已切换到速度模式':['已切換至速度模式','Speed mode'],
  '相机坏帧，正在重试':['相機影像損壞，正在重試','Damaged frame skipped. Retrying…'],
  '等待数据':['等待資料','Waiting for data'],
  '只读':['唯讀','Read only'],
@@ -240,20 +240,21 @@ const messages = {
  '等待实时画面':['等待即時畫面','Waiting for live video'],
  '已请求停车，请回中摇杆以交还手柄':['已要求停止，請讓搖桿回到中央以交還手把','Stop requested. Center both sticks to return control.'],
  '控制循环超时':['控制迴圈逾時','Control loop timed out'],
- '原厂手动，单独长按 L1 接管':['原廠手動，單獨長按 L1 接管','Manual control. Hold only L1 to take over.'],
- '已交还手柄，等待动作冷却':['已交還手把，等待動作冷卻','Control returned. Waiting for the cooldown.'],
- '临时手动，回中后恢复互动':['暫時手動，回中後恢復互動','Manual control. Center the sticks to resume gestures.'],
+ '速度模式，单独长按 L1 接管':['速度模式，單獨長按 L1 接管','Speed mode. Hold only L1 to take over.'],
+ '速度模式，等待动作冷却':['速度模式，等待動作冷卻','Speed mode. Waiting for the cooldown.'],
+ '速度模式，回中后恢复互动':['速度模式，回中後恢復互動','Speed mode. Center the sticks to resume gestures.'],
  '摇杆已回中，等待站稳':['搖桿已回中，等待站穩','Sticks centered. Waiting for Go2 to stand still.'],
  '请回中摇杆后再操作':['請讓搖桿回中再操作','Center the sticks before using them again'],
  '请松开所有按键并回中':['請放開所有按鍵並讓搖桿回到中央','Release all buttons and center both sticks'],
  '确认 L1 长按':['確認 L1 長按','Keep holding L1'],
  '按键已变化，请重新回中':['按鍵已變更，請讓搖桿回到中央','Button input changed. Center both sticks again.'],
  '等待接管后的手柄数据':['等待接管後的手把資料','Waiting for controller data after takeover'],
- 'SDK 手动':['SDK 手動','SDK manual'],
- '等待舞蹈完成，单按 R2 停舞':['等待舞蹈完成，單按 R2 停舞','Dancing. Tap R2 alone to stop.'],
+ 'SDK 速度模式':['SDK 速度模式','SDK speed mode'],
+ '等待舞蹈完成，单按 R1 停舞并停止音乐':['等待舞蹈完成，單按 R1 停舞並停止音樂','Dancing. Tap R1 to stop the dance and music.'],
  '停舞未确认，请检查真机并长按 L1 退出':['停舞未確認，請檢查機器人並長按 L1 退出','Stop unconfirmed. Check Go2 and hold L1 to exit.'],
- '已请求停舞，等待站稳并松开 R2':['已要求停舞，等待站穩並放開 R2','Stop requested. Release R2 and wait for Go2 to stand still.'],
+ '已请求停舞，等待站稳并松开按键':['已要求停舞，等待站穩並放開按鍵','Stop requested. Release the button and wait for Go2 to stand still.'],
  '停舞后请放下手':['停舞後請放下手','Lower your hands after the dance.'],
+ '等待手势恢复':['等待手勢恢復','Waiting for the gesture to return'],
  '已停止舞蹈，等待手势':['已停止舞蹈，等待手勢','Dance stopped. Waiting for a gesture.'],
  '回正并确认姿态':['回正並確認姿態','Leveling and checking posture'],
  '等待动作完成':['等待動作完成','Waiting for the action to finish'],

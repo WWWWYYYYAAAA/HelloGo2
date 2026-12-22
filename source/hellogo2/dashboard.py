@@ -148,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(400)
             return
         volume = topic == speaker.VOLUME
-        if self.server.program == "main" and not volume:
+        if self.server.program == "main" and topic not in (speaker.SAY, speaker.VOLUME):
             self.send_error(403)
             return
         lock = self.server.volume_lock if volume else self.server.speaker_lock
@@ -258,7 +258,7 @@ def serve(host, port, interface, initial, program="monitor", dance=False, *, spe
         server.volume_publisher = None
         server.speaker_code = ""
         if speaker is not None:
-            mode = b"volume" if program == "main" else b"on"
+            mode = b"main" if program == "main" else b"on"
             server.page = server.page.replace(b'data-speaker="off"', b'data-speaker="' + mode + b'"', 1)
             if not ip_address(server.server_address[0]).is_loopback:
                 server.speaker_code = secrets.token_urlsafe(8)

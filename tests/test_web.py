@@ -10,6 +10,7 @@ from unittest.mock import Mock
 
 from source.hellogo2.control import GestureSettings, Inputs, Pad
 from source.hellogo2.dashboard import Handler, gesture_request, telemetry
+from tools import speaker
 from source.hellogo2.vision import Scene
 
 
@@ -67,9 +68,9 @@ class GestureHTTPTests(unittest.TestCase):
         self.data = dict(allow_forward=False, gesture_clearance=True,
                          distance=.85, forward_distance=3.25)
 
-    def post(self, code="local-test", origin="http://localhost:8080"):
+    def post(self, code="local-test", origin="http://localhost:8080", path="/api/gestures"):
         body = json.dumps(self.data).encode()
-        headers = ("POST /api/gestures HTTP/1.0\r\nHost: localhost:8080\r\n"
+        headers = (f"POST {path} HTTP/1.0\r\nHost: localhost:8080\r\n"
                    f"Origin: {origin}\r\nX-Gesture-Code: {code}\r\nIf-Match: first\r\n"
                    f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n")
         connection = Mock()
@@ -90,3 +91,18 @@ class GestureHTTPTests(unittest.TestCase):
     def test_read_only_mode_rejects_settings(self):
         self.server.gesture_settings = None
         self.assertEqual(self.post(), 404)
+
+    def test_main_speaker_accepts_text_and_keeps_clips_in_test_mode(self):
+        self.server.program = "main"
+        self.server.speaker = speaker
+        self.server.speaker_code = ""
+        self.server.speaker_lock = Lock()
+        self.server.output = Mock(output="builtin")
+        self.data = dict(action="say", value="你好，Go2")
+        self.assertEqual(self.post(path="/api/speaker"), 204)
+        self.server.output.enqueue.assert_called_once_with(speaker.SAY, "你好，Go2", "builtin")
+        self.data = dict(action="play", value="Dance1")
+        self.assertEqual(self.post(path="/api/speaker"), 403)
+        self.data = dict(action="say", value=" ")
+        self.assertEqual(self.post(path="/api/speaker"), 400)
+        self.assertEqual(self.server.output.enqueue.call_count, 1)

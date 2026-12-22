@@ -13,10 +13,11 @@ import wave
 from contextlib import ExitStack
 from pathlib import Path
 from queue import Empty, Full, Queue
-from threading import Lock, Timer
+from threading import Event, Lock, Timer
 
 SAY = "rt/hellogo2/speaker/say"
 PLAY = "rt/hellogo2/speaker/play"
+STOP_DANCE = "StopDance"
 VOLUME = "rt/hellogo2/speaker/volume"
 DEVICE = "plughw:CARD=MCP01,DEV=0"
 ROOT = Path(__file__).resolve().parents[1]
@@ -113,6 +114,9 @@ class Speaker(Synthesizer):
         self.device = device
         self.audio_dir = audio_dir
         self.gain = 1.0
+        self.music_lock = Lock()
+        self.music_cancel = Event()
+        self.music_player = None
         for program in [self.player[0]] + (["espeak-ng"] if basic else []):
             if not shutil.which(program):
                 raise RuntimeError(f"找不到 {program}，请按 tools/README.md 安装播放依赖")
@@ -138,7 +142,15 @@ class Speaker(Synthesizer):
         self.gain = target_gain
         print(f"目标音量 {level}%，混音器 {percent}，软件增益 {self.gain:.2f}×", flush=True)
 
-    def _stream(self, wav):
+    def stop_dance(self):
+        # 只终止本服务启动的舞曲播放器，排队的旧舞曲也不再播放。
+        with self.music_lock:
+            self.music_cancel.set()
+            self.music_cancel = Event()
+            if self.music_player is not None:
+                self.music_player.terminate()
+
+    def _stream(self, wav, cancel=None):
         # 分块取最新增益，使播放中的录音也能跟随滑块。原文件不变。
         with wave.open(str(wav), "rb") as stream:
             if stream.getsampwidth() != 2 or stream.getcomptype() != "NONE":
@@ -150,27 +162,44 @@ class Speaker(Synthesizer):
                 fmt = ["-t", "raw", "-f", "S16_LE", "-r", str(rate), "-c", str(channels),
                        "--buffer-time=100000"]
             with subprocess.Popen(self.player + fmt, stdin=subprocess.PIPE) as player:
+                if cancel is not None:
+                    with self.music_lock:
+                        if cancel.is_set():
+                            player.terminate()
+                            return
+                        self.music_player = player
                 timer = Timer(90, player.kill)
                 timer.start()
                 try:
                     with player.stdin as pipe:
-                        while True:
+                        while cancel is None or not cancel.is_set():
                             block = stream.readframes(max(1, rate // 50))
                             if not block:
                                 break
                             pipe.write(amplify_pcm16(block, self.gain))
-                    if player.wait():
+                    if player.wait() and not (cancel and cancel.is_set()):
                         raise subprocess.CalledProcessError(player.returncode, player.args)
+                except BrokenPipeError:
+                    if not (cancel and cancel.is_set()):
+                        raise
                 finally:
                     timer.cancel()
+                    if cancel is not None:
+                        with self.music_lock:
+                            self.music_player = None
 
-    def play(self, topic, data, address=None):
+    def play(self, topic, data, address=None, music_cancel=None):
         if topic == PLAY:
             # 话题只能选择本地录音名，不能指定文件路径。
             wav = self.audio_dir / CLIPS[data]
             if not wav.is_file():
                 raise FileNotFoundError(wav)
-            self._stream(wav)
+            if data in ("Dance1", "Dance2"):
+                cancel = music_cancel or self.music_cancel
+                if not cancel.is_set():
+                    self._stream(wav, cancel)
+            else:
+                self._stream(wav)
             return
         with tempfile.TemporaryDirectory() as directory:
             wav = Path(directory) / "speech.wav"
@@ -272,11 +301,14 @@ def serve(speaker, level=None, prompt=None):
 
     def receive(topic, message):
         try:
+            if topic == PLAY and message.data == STOP_DANCE:
+                speaker.stop_dance()
+                return
             address = usb_address() if usb else None
             if usb and not address:
                 print("MCP01 离线，忽略播放请求", file=sys.stderr)
                 return
-            pending.put_nowait((topic, check(topic, message.data), address))
+            pending.put_nowait((topic, check(topic, message.data), address, speaker.music_cancel))
         except ValueError as error:
             print(f"忽略消息，{error}", file=sys.stderr)
         except Full:
@@ -306,14 +338,14 @@ def serve(speaker, level=None, prompt=None):
                 usb.refresh()
                 usb.announce()
             try:
-                topic, data, address = pending.get(timeout=0.5 if usb else None)
+                topic, data, address, music_cancel = pending.get(timeout=0.5 if usb else None)
             except Empty:
                 continue
             if usb and (not usb.refresh() or address != usb.address):
                 print("MCP01 未就绪或已换设备，忽略旧请求", file=sys.stderr)
                 continue
             try:
-                speaker.play(topic, data, address)
+                speaker.play(topic, data, address, music_cancel)
                 print(f"{topic} 播放完成", flush=True)
             except (OSError, RuntimeError, ValueError, wave.Error, EOFError, subprocess.SubprocessError) as error:
                 print(f"播放失败，{error}", file=sys.stderr)
@@ -326,6 +358,13 @@ def create_publisher(topic):
     publisher = ChannelPublisher(topic, String_)
     publisher.Init()
     return publisher
+
+
+def stop_dance(publisher):
+    """与点播复用同一个 PLAY 发布器，保持请求顺序。"""
+    from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
+    if not publisher.Write(String_(STOP_DANCE), 1.0):
+        raise RuntimeError("外置音响未收到停止舞曲请求")
 
 
 def send(topic, data, publisher=None):

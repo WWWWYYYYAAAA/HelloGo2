@@ -1,11 +1,11 @@
-"""R2 中断只用模拟运动客户端，覆盖两路按键和延迟回执。"""
+"""R1 停舞只用模拟运动客户端，覆盖两路按键和延迟回执。"""
 
 import unittest
 from concurrent.futures import Future
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-from source.hellogo2.control import Controller, Inputs, L1, R2, Pad, ZERO
+from source.hellogo2.control import Controller, Inputs, L1, R1, R2, Pad, ZERO
 from source.hellogo2.robot import Sensors, SportSession
 from source.hellogo2.vision import Scene
 
@@ -73,7 +73,7 @@ class DanceStopTests(unittest.TestCase):
         self.future.set_result(3104)
         sensors = Sensors()
         with patch("time.monotonic", side_effect=[1.95, 1.96, 2.0]):
-            for keys in (R2, 0):
+            for keys in (R1, 0):
                 sensors.on_pad(SimpleNamespace(keys=keys, lx=0., ly=0., rx=0., ry=0.))
             pad = sensors.snapshot(None).pad
         self.assertEqual(pad.keys, 0)
@@ -82,6 +82,43 @@ class DanceStopTests(unittest.TestCase):
         self.sport.StopMove.assert_called_once()
         self.assertTrue(self.controller.interacting)
         self.long.SwitchJoystick.assert_not_called()
+
+    def test_r1_stops_music_and_dance_once_and_stays_in_gesture_mode(self):
+        self.assertEqual(R1, 1)
+        self.controller.announce = Mock()
+        self.dance()
+        for i in range(20, 27):
+            self.tick(i, R1)
+        self.future.set_result(0)
+        for i in range(27, 38):
+            self.tick(i)
+        self.tick(38, R1)  # 停舞后再按 R1 也不交还手柄
+        self.tick(39)
+        self.stop_audio.assert_called_once_with()
+        self.sport.StopMove.assert_called_once_with()
+        self.long.SwitchJoystick.assert_not_called()
+        self.assertTrue(self.controller.interacting and self.session.active)
+        self.controller.announce.assert_not_called()
+        self.assertFalse(self.controller.dance_stopping)
+        for i in range(40, 48):
+            self.tick(i, gesture="palm")
+        self.worker.submit.assert_called_with(self.long.Hello)
+
+    def test_r1_cancels_a_dance_before_leveling_finishes(self):
+        self.controller.pending_gesture = ("victory", 1.2)
+        self.tick(13, R1, gesture="victory")
+        self.tick(14, gesture="victory")
+        self.worker.submit.assert_not_called()
+        self.assertIsNone(self.controller.pending_gesture)
+        self.assertTrue(self.controller.interacting)
+
+    def test_dance_end_stops_remaining_audio(self):
+        self.dance("victory")
+        self.future.set_result(0)
+        for i in range(20, 230):
+            self.tick(i)
+        self.stop_audio.assert_called_once_with()
+        self.assertTrue(self.controller.interacting)
 
     def test_unstarted_dance_is_cancelled_even_if_audio_fails(self):
         queued = self.worker.submit.return_value = Future()

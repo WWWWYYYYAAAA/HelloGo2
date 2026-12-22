@@ -145,8 +145,9 @@ html[lang="en"] .info b{font-size:16px}
 @media(max-width:370px){#link span{display:none}.tabs a{font-size:13px;padding:7px 3px}}
 
 html[data-speaker="off"] .testOnly{display:none}
-html[data-speaker="volume"] #speaker .settings{display:block;max-width:580px}
-html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none}
+html[data-speaker="main"] #speaker .clipSetting{display:none}
+@media(min-width:1021px){html[data-speaker="main"] #speaker .settings{grid-template-columns:1.35fr 1fr}}
+@media(min-width:761px) and (max-width:1020px){html[data-speaker="main"] #speaker .settings>div:first-child{grid-column:auto}}
 #speaker,#motionSettings{grid-column:1/-1;scroll-margin:16px}
 #motionSettings p{margin-top:9px;line-height:1.55;font-size:13px;color:var(--muted)}
 #motionSettings .controls{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));margin:18px 0}
@@ -204,13 +205,13 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
    <h2><span data-i18n="greeting">让 Go2 和你打招呼</span></h2>
    <ol>
     <li><strong data-i18n="prepare">先请老师准备场地</strong><p data-i18n="prepareText">让 Go2 在空旷处站稳。由老师操作手柄，确认可以独立停止机器人，再启动手势互动程序。</p></li>
-    <li><strong data-i18n="hold">长按 L1 一秒进入互动</strong><p data-i18n="holdText">运行 main.py 时，先松开所有按键，让摇杆回中。单独长按 L1 一秒，看到“手势互动中”后松手。音响会提示“Gesture mode on”。松手后互动和已加载的轨迹会继续。</p></li>
+    <li><strong data-i18n="hold">长按 L1 一秒进入互动</strong><p data-i18n="holdText">运行 main.py 时，先松开所有按键，让摇杆回中。单独长按 L1 一秒，看到“手势互动中”后松手。音响会提示“Gesture mode”。松手后互动和已加载的轨迹会继续。</p></li>
     <li><strong data-i18n="face">面向相机，张开一只手</strong><p data-i18n="faceText">一次一人，张开手掌保持约半秒。只让手入镜也能识别普通手势。</p></li>
     <li><strong data-i18n="response">看回应，再放下手</strong><p data-i18n="responseText">等 Go2 完成动作，放下手让识别结果回到“无”，再做下一次手势。</p></li>
    </ol>
-   <p class="warning" data-i18n="manualText">空闲时推杆切换到原厂手动，摇杆回中且站稳半秒后恢复互动。</p>
+   <p class="warning" data-i18n="manualText">空闲时推杆切换到速度模式，摇杆回中且站稳半秒后恢复互动。</p>
    <p class="warning" id="clearanceNote" hidden></p>
-   <p class="warning"><strong data-i18n="finish">结束互动</strong> <span data-i18n="finishText">松开后再单独长按 L1 一秒请求停车并退出。短按不会退出。音响会提示“Gesture mode off”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。</span></p>
+   <p class="warning"><strong data-i18n="finish">结束互动</strong> <span data-i18n="finishText">松开后再单独长按 L1 一秒请求停车并退出。短按不会退出。音响会提示“Speed mode”。确认动作结束并交还手柄后再靠近。关闭网页不会停止机器人。</span></p>
   </article>
   <div class="guide-grid" style="grid-template-columns:minmax(0,1fr)">
    <article>
@@ -400,7 +401,7 @@ html[data-speaker="volume"] #speaker .settings>div:not(:last-child){display:none
    <div class="row"><input id="speech" type="text" maxlength="120" value="Hello, everyone!"><button type="button" id="say" data-i18n="speak" disabled></button></div>
    <p data-i18n="speechHint"></p>
   </div>
-  <div>
+  <div class="clipSetting">
    <label for="clip" data-i18n="recording"></label>
    <div class="row"><select id="clip"></select><button type="button" id="play" data-i18n="playClip" disabled></button></div>
    <p data-i18n="clipHint"></p>
@@ -430,8 +431,8 @@ const msg=value=>translateMessage(value,localeIndex);
 const tickClock=()=>put('clock',new Date().toLocaleTimeString(locales[localeIndex],{hourCycle:'h23'}));
 const guide=location.pathname==='/guide';
 const testing=document.documentElement.dataset.speaker==='on';
-const promptVolume=document.documentElement.dataset.speaker==='volume';
-if(promptVolume){
+const mainSpeaker=document.documentElement.dataset.speaker==='main';
+if(mainSpeaker){
  document.querySelector('#speaker h2 span').dataset.i18n='voiceTitle';
  document.querySelector('#speaker p').dataset.i18n='voiceHint';
  document.querySelector('footer span:last-child').dataset.i18n='volumeFooter';
@@ -762,7 +763,7 @@ async function sendAudio(action,value){
  }catch{if(request===requestNumber)speakerFeedback('speakerUnknown','error')}
  finally{clearTimeout(timer);if(action!=='volume')enablePlayback(true)}
 }
-if((testing||promptVolume)&&!guide){
+if((testing||mainSpeaker)&&!guide){
  $('speakerOutput').onchange=async()=>{
   changingOutput=true;
   waitingAudio=false;
@@ -778,6 +779,9 @@ if((testing||promptVolume)&&!guide){
  };
  $('volume').onchange=()=>{if(volumePending!==null)queueVolume($('volume').value,true)};
  $('say').onclick=()=>sendAudio('say',$('speech').value);
+ $('speech').onkeydown=event=>{
+  if(event.key==='Enter' && !event.isComposing && !event.repeat)$('say').click();
+ };
  $('play').onclick=()=>sendAudio('play',$('clip').value);
  $('mute').onclick=()=>{
   $('volume').value=0;

@@ -6,7 +6,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-from source.hellogo2.control import ACTIONS, Controller, GestureSettings, L1, R2, ZERO
+from source.hellogo2.control import ACTIONS, Controller, GestureSettings, L1, R1, ZERO
 from source.hellogo2.dashboard import telemetry
 from source.hellogo2.robot import Sensors, SportSession
 from source.hellogo2.vision import Scene
@@ -65,7 +65,7 @@ class Go2Inputs(unittest.TestCase):
         self.sport.reset_mock()
         self.frame(direct=True)
         for _ in range(20):
-            self.frame(R2)
+            self.frame(R1)
         self.assertTrue(self.ctrl.dance_stopping)
         for _ in range(14):
             self.frame()
@@ -467,13 +467,13 @@ class Go2Inputs(unittest.TestCase):
         self.sport.Hello.assert_called_once()
         self.sport.Move.assert_called_once_with(0., 0., 0.)
         self.assertEqual(self.sport.method_calls[-1], call.Hello())
-        self.assertEqual(say.call_args_list, [call("Gesture mode on."),
+        self.assertEqual(say.call_args_list, [call("Gesture mode."),
                                               call("Please keep the area clear.")])
         self.frame(direct=True, distance=.4)
         for _ in range(23):
             self.frame(L1, direct=True, distance=.4)
         self.assertFalse(self.session.active)
-        say.assert_called_with("Gesture mode off.")
+        say.assert_called_with("Speed mode.")
 
     def test_clearance_jitter_and_fresh_gesture(self):
         self.ctrl.configure(GestureSettings(gesture_clearance=True))
@@ -534,7 +534,7 @@ class Go2Inputs(unittest.TestCase):
         for _ in range(23):
             self.frame(L1, direct=True)
         self.sport.SwitchJoystick.assert_called_with(True)
-        self.ctrl.announce.assert_called_once_with("Gesture mode off.")
+        self.ctrl.announce.assert_called_once_with("Speed mode.")
 
     def test_pose_timeout_keeps_interaction(self):
         self.ctrl.look = True
@@ -625,7 +625,7 @@ class Go2Inputs(unittest.TestCase):
         self.pose_without_range()
         for _ in range(12):
             self.frame(code=1091, gesture="palm", distance=math.inf, pitch=-.075)
-        for _ in range(35):
+        for _ in range(105):
             self.frame(gesture="palm", distance=math.inf)
         self.frame(gesture="palm")
         self.sport.Hello.assert_not_called()

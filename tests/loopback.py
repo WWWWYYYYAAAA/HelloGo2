@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools import speaker
 from hellogo2.app import voice_prompts
+from hellogo2.audio import SpeakerOutput
 from hellogo2.robot import Sensors, SportSession, connect_sport
 from hellogo2.vision import decode
 
@@ -121,7 +122,9 @@ def test_loopback(stack):
     receiver = ChannelSubscriber(speaker.PLAY, String_)
     receiver.Init(lambda msg: clips.append(msg.data), 10)
     stack.callback(receiver.Close)
-    play = voice_prompts(speaker, stack, clips=True)
+    play_output = SpeakerOutput(speaker, "external")
+    stack.callback(play_output.close)
+    play = voice_prompts(play_output, stack, clips=True)
     session = SportSession(session.sport, action_client=connect_sport(timeout=10.0),
                            worker=worker, audio=play)
     try:
@@ -145,6 +148,11 @@ def test_loopback(stack):
     while len(clips) < 4 and time.monotonic() < until:
         time.sleep(.02)
     assert clips == ["Hello", "Heart", "Dance1", "Dance2"], clips
+    play_output.stop_playback()
+    until = time.monotonic() + 2
+    while len(clips) < 5 and time.monotonic() < until:
+        time.sleep(.02)
+    assert clips[-1] == speaker.STOP_DANCE, clips
     requests.clear()
     hold_dance = True
     session.audio = None

@@ -7,6 +7,7 @@ from typing import Optional
 
 from .vision import Scene
 
+R1 = 1 << 0
 L1 = 1 << 1
 R2 = 1 << 4
 DANCES = ("Dance1", "Dance2")
@@ -14,6 +15,8 @@ HOLD_SECONDS = 1.0
 CENTER_SECONDS = 0.5
 CLEAR_SECONDS = 1.0
 LOOK_RELEASE_SECONDS = 2.0
+LEVEL_TIMEOUT = 5.0
+GESTURE_MISS_LIMIT = 3
 FIST_RELEASE_SECONDS = 5.0
 POSE = 1091
 # 本机在不同手势动作中都上报过这两个值。仅等待反馈消退，不据此认定动作成功。
@@ -99,6 +102,7 @@ class Pad:
     linked: bool = False
     last_other: float = -math.inf
     last_r2: float = -math.inf
+    last_r1: float = -math.inf
 
     @property
     def axes(self):
@@ -225,6 +229,7 @@ class Controller:
         self.lock_until = 0
         self.action = ""
         self.r2_seen = -math.inf
+        self.r1_seen = -math.inf
         self.status = ""
         self._reset_route()
 
@@ -262,11 +267,15 @@ class Controller:
         self.gesture = ""
         self.gesture_since = None
         self.gesture_box = None
+        self.missed_frames = 0
+        self.last_miss_stamp = None
         self.responded = False
 
     def _cancel(self, reason):
         if self.session.active and self.action in DANCES:
             print(f"{self.action} 请求停止并交还手柄，原因是 {reason}", flush=True)
+            if not self.dance_stopping:
+                self.session.stop_music()
         self.manual_override = False
         self.center_since = None
         self.wait_for_center = False
@@ -283,7 +292,7 @@ class Controller:
             return
         self.interacting = enabled
         if self.announce:
-            self.announce("Gesture mode on." if enabled else "Gesture mode off.")
+            self.announce("Gesture mode." if enabled else "Speed mode.")
 
     def close(self):
         self._cancel("程序退出")
@@ -292,13 +301,11 @@ class Controller:
         self.session.release()
         self._reset_route()
         self.route_stopped = self.travels
-        self.interacting = False
+        self._set_interaction(False)
         self.manual_override = True
         self.center_since = None
         self.last_tick = self.session.clock()
-        self.status = "临时手动，回中后恢复互动"
-        if self.announce:
-            self.announce("Manual control.")
+        self.status = "速度模式，回中后恢复互动"
 
     def _manual_tick(self, inputs, fault, dt):
         pad = inputs.pad
@@ -309,9 +316,7 @@ class Controller:
             self._cancel("请松开所有按键并回中")
             return
         if self._exit_requested(pad):
-            self._cancel("已退出手势互动")
-            if self.announce:
-                self.announce("Gesture mode off.")
+            self._cancel("已切换到速度模式")
             return
         remote = inputs.remote
         neutral = pad.centered and not pad.keys and not (
@@ -319,7 +324,7 @@ class Controller:
         if (not neutral or inputs.error not in (0, 100, 1013) or not inputs.still
                 or any(abs(angle) > 0.5 for angle in inputs.attitude)):
             self.center_since = None
-            self.status = "临时手动，回中后恢复互动"
+            self.status = "速度模式，回中后恢复互动"
             return
         if self.center_since is None:
             self.center_since = pad.stamp
@@ -348,7 +353,7 @@ class Controller:
         self.route_stopped = self.travels
         self.stop_code = self.session.interrupt_dance()
         if self.stop_code:
-            print(f"R2 停舞未确认，StopMove 返回 {self.stop_code}", flush=True)
+            print(f"停舞未确认，StopMove 返回 {self.stop_code}", flush=True)
         else:
             self.lock_until = 0
         self.stopped_at = self.session.clock()
@@ -358,7 +363,7 @@ class Controller:
         if self.stop_code:
             self.status = "停舞未确认，请检查真机并长按 L1 退出"
             return
-        self.status = "已请求停舞，等待站稳并松开 R2"
+        self.status = "已请求停舞，等待站稳并松开按键"
         if (pending or inputs.pad.keys or not inputs.pad.centered
                 or (inputs.remote and inputs.remote.linked
                     and (inputs.remote.keys or not inputs.remote.centered))
@@ -460,6 +465,8 @@ class Controller:
         busy = (pending or self.dance_stopping or now < self.lock_until
                 or (feedback and not sitting))
         if not busy and not sitting:
+            if self.action in DANCES and self.session.active:
+                self.session.stop_music()
             self.action = ""
         expected = None
         if self.manual_override and inputs.error in (1005, 1015):
@@ -496,10 +503,19 @@ class Controller:
             fault = fault or missing
         pad = inputs.pad
         # 在普通混按和手动接管判断之前处理停舞。即使相机或测距中断也能请求停车。
-        if (self.session.active and self.action in DANCES and pad and
-                (pad.keys == R2 or (pad.last_r2 >= self.acquired_at and pad.last_r2 > self.r2_seen))):
-            self._stop_dance(pad)
-            if pad.keys == R2:
+        if interacting and pad:
+            # R1 是停舞键。保留旧版 R2，两个按键只接受单按。
+            tapped = (pad.last_r1 >= self.acquired_at and pad.last_r1 > self.r1_seen)
+            if self.action in DANCES and (pad.keys in (R1, R2) or tapped or
+                    (pad.last_r2 >= self.acquired_at and pad.last_r2 > self.r2_seen)):
+                self._stop_dance(pad)
+            elif (pad.keys == R1 or tapped) and self.pending_gesture and (
+                    ACTIONS[self.pending_gesture[0]][0] in DANCES):
+                self.pending_gesture = None
+                self.responded = True
+            self.r1_seen = max(self.r1_seen, pad.last_r1)
+            # 在舞蹈结束边界收到 R1 也不交还手柄。
+            if pad.keys == R1 or (pad.keys == R2 and self.dance_stopping):
                 pad = replace(pad, keys=0)
         # 站姿检查只用于开始接管和驾驶。手势互动中俯仰变化是预期动作。
         if (not fault and inputs.error and (not self.session.active or self.drive)
@@ -547,7 +563,7 @@ class Controller:
                      or pad.keys != L1 or pad.changes != self.changes)):
             self.ready = False
             self.session.move(ZERO)
-            self._set_interaction(False)
+            # 确认交还后才播报 Speed mode。
             self.status = "已请求停车，请回中摇杆以交还手柄"
             return
         if fault or dt > 0.30:
@@ -558,7 +574,7 @@ class Controller:
             if pad.keys == 0 and pad.centered:
                 self.hold_since = None
                 self.ready = not busy
-                self.status = "原厂手动，单独长按 L1 接管" if self.ready else "已交还手柄，等待动作冷却"
+                self.status = "速度模式，单独长按 L1 接管" if self.ready else "速度模式，等待动作冷却"
                 return
             if pad.keys != L1 or not self.ready or not pad.centered:
                 self._cancel("请松开所有按键并回中")
@@ -590,7 +606,7 @@ class Controller:
             if pad.keys != L1 or pad.changes != self.changes:
                 self._cancel("请松开所有按键并回中")
             elif pad.stamp > self.acquired_at:
-                self.status = "SDK 手动"
+                self.status = "SDK 速度模式"
                 self.session.move(pad.velocity())
             return
 
@@ -600,7 +616,7 @@ class Controller:
             self._cancel("请松开所有按键并回中")
             return
         if self._exit_requested(pad):
-            self._cancel("已退出手势互动")
+            self._cancel("已切换到速度模式")
             return
         self._set_interaction(True)
         if inputs.error and not inputs.valid_motion and not action_locked:
@@ -617,7 +633,7 @@ class Controller:
             if inputs.has_range(now):
                 self._check_clearance(inputs)
             # 原厂动作自行执行，期间不再发送姿态、停车或摇杆切换请求。
-            self.status = "等待舞蹈完成，单按 R2 停舞" if self.action in DANCES else "等待动作完成"
+            self.status = "等待舞蹈完成，单按 R1 停舞并停止音乐" if self.action in DANCES else "等待动作完成"
             if self.exit_since is not None:
                 self.status = "继续按住 L1 退出互动"
             return
@@ -627,6 +643,11 @@ class Controller:
         if self.exit_since is not None:
             self.empty_since = None
             self.pending_gesture = None
+        if self.pending_gesture and now - self.pending_gesture[1] >= LEVEL_TIMEOUT:
+            self.pending_gesture = None
+            self.responded = True
+            self.status = "请放下手后重试"
+            return
         if need_range and now < self.session.pose_until and not inputs.has_range(now):
             self.status = "等待姿态复位"
             return
@@ -656,7 +677,10 @@ class Controller:
             self._confirm_gesture(inputs, now)
             return
         was_tilted = self.session.tilted
-        if scene.interaction_target:
+        if self._brief_gesture_miss(scene):
+            # 不用空帧触发动作，保持下面的姿态刷新。
+            self.status = "等待手势恢复"
+        elif scene.interaction_target:
             self.empty_since = None
             self._interact(inputs, now)
         elif self.last_seen is not None and self._hold_for_person(scene, now):
@@ -738,9 +762,6 @@ class Controller:
             self.gesture_since = None
             if self.session.moving:
                 self.session.stop()
-        if self.pending_gesture and now - self.pending_gesture[1] >= 1.5:
-            self.pending_gesture = None
-            self.responded = True
         if now - self.wait_since >= 3:
             self.session.level()
             self.look_sent = None
@@ -805,6 +826,17 @@ class Controller:
             self.status = "抬头未确认，仍可识别手势"
         else:
             self.status = "正在抬头"
+
+    def _brief_gesture_miss(self, scene):
+        # 50 Hz 控制循环可能重复看到同一帧，按相机时间戳去重。
+        if not self.gesture or self.responded or scene.gesture or scene.gesture_conflict:
+            self.missed_frames = 0
+            self.last_miss_stamp = None
+            return False
+        if scene.stamp != self.last_miss_stamp:
+            self.last_miss_stamp = scene.stamp
+            self.missed_frames += 1
+        return self.missed_frames < GESTURE_MISS_LIMIT
 
     def _changed_person(self, scene):
         # YOLO 框的顺序可能每帧变化。按水平位置区分相邻的人，允许抬头造成的上下偏移。
@@ -878,11 +910,6 @@ class Controller:
         if scene.gesture_conflict:
             self._wait_for_one_person()
             return
-        if now - since >= 1.5:
-            self.pending_gesture = None
-            self.responded = True
-            self.status = "请放下手后重试"
-            return
         if ((self.settings.gesture_clearance and (not inputs.has_range(now) or inputs.range_stamp <= since))
                 or inputs.sport_stamp <= since or scene.stamp <= since
                 or (len(inputs.attitude) == 2 and abs(inputs.attitude[1]) > .05)):
@@ -895,10 +922,8 @@ class Controller:
                 self.responded = True
                 self.status = self.forward_reason = reason or "请放下手后重试"
                 return
-        # 标志在抬头时已确认。回正改变取景，不要求再识别一次同一手势。
-        if (not (scene.interaction_target or scene.boxes) or scene.gesture not in ("", gesture)
-                or self._changed_person(scene) or (len(scene.boxes) > 1 and not scene.gesture)
-                or (self.blocked and gesture != "palm")):
+        # 普通动作在抬头时已确认。回正时手型变化或目标离开取景范围都不改指令。
+        if self.blocked and gesture != "palm":
             self.gesture = ""
             self.gesture_since = None
             self.responded = True

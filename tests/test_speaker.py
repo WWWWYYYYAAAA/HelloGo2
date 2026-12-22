@@ -82,6 +82,21 @@ class SpeakerTests(unittest.TestCase):
             self.speaker.play(PLAY, "Hello")
             stream.assert_called_once_with(path)
 
+    @patch.object(Speaker, "_stream")
+    def test_stop_interrupts_only_the_dance_and_discards_old_music(self, stream):
+        with tempfile.TemporaryDirectory() as folder:
+            self.speaker.audio_dir = Path(folder)
+            wav = Path(folder) / CLIPS["Dance1"]
+            wav.touch()
+            old = self.speaker.music_cancel
+            player = self.speaker.music_player = Mock()
+            self.speaker.stop_dance()
+            player.terminate.assert_called_once_with()
+            self.speaker.play(PLAY, "Dance1", music_cancel=old)
+            stream.assert_not_called()
+            self.speaker.play(PLAY, "Dance1")
+            stream.assert_called_once_with(wav, self.speaker.music_cancel)
+
 
 @patch("tools.speaker.usb_address")
 class HotPlugTests(unittest.TestCase):

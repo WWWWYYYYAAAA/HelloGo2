@@ -130,12 +130,12 @@ class ControlTests(unittest.TestCase):
             self.step(i, pad=Pad(i / 10, 0, changes=1))
         self.assertTrue(self.session.active)
         self.assertTrue(self.control.interacting)
-        say.assert_called_once_with("Gesture mode on.")
+        say.assert_called_once_with("Gesture mode.")
         self.step(23, pad=Pad(2.3, L1, changes=2))
         for i in range(24, 39):
             self.step(i, pad=Pad(i / 10, L1, changes=2))
         self.assertFalse(self.session.active)
-        self.assertEqual(say.call_args_list, [call("Gesture mode on."), call("Gesture mode off.")])
+        self.assertEqual(say.call_args_list, [call("Gesture mode."), call("Speed mode.")])
         self.assertEqual(self.sport.SwitchJoystick.call_count, 2)
 
     def test_short_press_does_not_exit(self):
@@ -147,7 +147,7 @@ class ControlTests(unittest.TestCase):
             self.step(i, L1)
         self.step(22, 0)
         self.assertTrue(self.control.interacting)
-        self.control.announce.assert_called_once_with("Gesture mode on.")
+        self.control.announce.assert_called_once_with("Gesture mode.")
 
     def test_clearance_stops_route_without_leaving_interaction(self):
         self.arm()
@@ -212,7 +212,7 @@ class ControlTests(unittest.TestCase):
                 self.step(14, 0, **reason)
                 self.assertFalse(self.session.active)
                 self.assertFalse(self.control.interacting)
-                self.control.announce.assert_called_with("Gesture mode off.")
+                self.control.announce.assert_called_with("Speed mode.")
 
     def test_drive_still_exits_on_release(self):
         self.control.drive = True
@@ -249,8 +249,8 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(self.sport.SwitchJoystick.call_args_list,
                          [call(False), call(True), call(False)])
         self.sport.Move.assert_not_called()
-        self.assertEqual(say.call_args_list, [call("Gesture mode on."), call("Manual control."),
-                                             call("Gesture mode on.")])
+        self.assertEqual(say.call_args_list, [call("Gesture mode."), call("Speed mode."),
+                                             call("Gesture mode.")])
 
     def test_manual_cancel_no_auto_resume(self):
         for fault in (dict(pad=None), dict(keys=1), dict(error=9)):
