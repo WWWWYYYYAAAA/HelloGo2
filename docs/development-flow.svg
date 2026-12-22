@@ -111,34 +111,32 @@
     <path d="m-28-4-22 19 22 19M28-4l22 19-22 19M10-9l-20 48" fill="none" stroke-width="7"/>
   </g>
   <!-- Go2 raises its front paw -->
-  <g id="go2-greeting" transform="translate(1688 810)" stroke="#263B40" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M-95 73H107" stroke="#CCD7D6"/>
-    <!-- Far legs and feet -->
-    <path d="M-40-23-5 20-43 66M47-23 82 20 39 66" stroke="#708688" stroke-width="13" fill="none"/>
-    <path d="M-42 66h-12M40 66H28" stroke-width="10"/>
-    <circle cx="-5" cy="20" r="8" fill="#708688" stroke="none"/>
-    <circle cx="82" cy="20" r="8" fill="#708688" stroke="none"/>
-    <!-- Body and front camera -->
-    <g transform="translate(0 -19)">
-      <path d="M-53-36Q-51-47-39-47H69Q90-47 90-27V-9Q89 2 76 3H-36Q-48 2-51-12Z" fill="#fff"/>
-      <path d="M-2-33h45m-40 10h34" stroke="#007D71"/>
-      <path d="M-49-41-74-33-78-11-52-6-39-17Z" fill="#354F58"/>
-      <circle cx="-65" cy="-23" r="6" stroke="none" fill="#42E3BC"/>
-    </g>
-    <!-- Near legs with articulated knees and a lifted front paw -->
-    <path d="M67-29 110 19 67 66M-27-29-53 22-102-10" stroke-width="17" fill="none"/>
-    <path d="M67-29 110 19 67 66M-27-29-53 22-102-10" stroke-width="7" stroke="#AFC7C7" fill="none"/>
-    <circle cx="110" cy="19" r="8" fill="#E5F4F1"/>
-    <circle cx="-53" cy="22" r="8" fill="#E5F4F1"/>
-    <circle cx="-27" cy="-29" r="16" fill="#E5F4F1"/><circle cx="67" cy="-29" r="16" fill="#E5F4F1"/>
-    <circle cx="-27" cy="-29" r="6" fill="#007D71" stroke="none"/><circle cx="67" cy="-29" r="6" fill="#007D71" stroke="none"/>
-    <path d="M68 66H55m-157-76-7-7" stroke-width="11"/>
-    <path d="m-108-39-3-14m-10 21-11-9m36 6 6-13" stroke="#007D71"/>
+  <g id="go2-greeting" transform="translate(1688 810)" stroke="#263B40" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-74 74H95" stroke="#CCD7D6"/>
+    <!-- The far foreleg reaches forward to greet. -->
+    <path d="M-39-28-67 22-104-1M42-24 79 9 32 63" stroke="#708688" stroke-width="14" fill="none"/>
+    <ellipse cx="31" cy="65" rx="12" ry="8" fill="#708688" stroke="none"/>
+    <ellipse cx="-106" cy="-2" rx="11" ry="7" transform="rotate(23 -106 -2)" fill="#263B40" stroke-width="2"/>
+    <path d="M-112-20l-2-11m-8 18-8-6m30-1 4-9" stroke="#007D71"/>
+    <!-- High rounded nose, low camera housing and sloping back. -->
+    <path d="M-87-33C-85-57-81-70-66-70L-42-68C-25-67-26-55-13-51Q2-47 31-45Q46-44 49-34L64-29 58-12Q14-14-22-19L-68-24Z" fill="#fff"/>
+    <path d="M-87-34Q-78-31-59-34Q-54-35-55-30C-56-20-74-14-84-19Q-92-23-87-34Z" fill="#354F58"/>
+    <circle cx="-77" cy="-26" r="4.5" stroke="none" fill="#42E3BC"/>
+    <path d="M-9-39 20-36M-6-31 12-29" stroke-width="3.5" stroke="#007D71"/>
+    <!-- Both supporting legs bend back at the knee, then taper into rounded feet. -->
+    <path d="M-35-27Q-9-9 1 4L-44 56Q-51 65-38 66L19 9Q23 5 17-1L-22-40Z" fill="#E2EDED"/>
+    <path d="M58-18Q81 4 99 11L60 57Q55 65 69 66L117 15Q121 11 115 5L71-34Z" fill="#E2EDED"/>
+    <path d="M1 4 13 7M99 11 111 13" stroke="#708688" stroke-width="3"/>
+    <ellipse cx="-33" cy="-34" rx="16" ry="15" fill="#fff"/>
+    <ellipse cx="63" cy="-27" rx="16" ry="15" fill="#fff"/>
+    <path d="M-38-40a8 8 0 0 1 11 1M58-33a8 8 0 0 1 11 1" stroke="#007D71" stroke-width="3.5" fill="none"/>
+    <ellipse cx="-43" cy="64" rx="14" ry="9" fill="#354F58"/>
+    <ellipse cx="64" cy="64" rx="14" ry="9" fill="#354F58"/>
   </g>
 <path d="M590 811h52m-14-13 14 13-14 13" fill="none" stroke="#758687" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
 <path d="M895 811h52m-14-13 14 13-14 13" fill="none" stroke="#758687" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
 <path d="M1200 811h52m-14-13 14 13-14 13" fill="none" stroke="#758687" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
-<path d="M1508 811h52m-14-13 14 13-14 13" fill="none" stroke="#758687" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
+<path d="M1494 811h52m-14-13 14 13-14 13" fill="none" stroke="#758687" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
 <text x="464" y="933" text-anchor="middle" fill="#202B34" font-size="28" font-weight="700">Raise one hand</text>
 <text x="769" y="933" text-anchor="middle" fill="#007D71" font-size="28" font-weight="700">Track 21 points</text>
 <text x="1073" y="933" text-anchor="middle" fill="#7150AD" font-size="28" font-weight="700">Gesture mode on</text>
