@@ -87,6 +87,7 @@ class TestPage(unittest.TestCase):
             camera._run()
         self.assertIsNone(camera.error)
         self.assertEqual(camera.warning, "")
-        self.assertTrue(camera.scene.jpeg)
+        self.assertEqual(camera.scene.jpeg, valid)
+        self.assertGreaterEqual(camera.scene.published_at, camera.scene.stamp)
         self.assertFalse(camera.scene.held)
         detector.detect.assert_called_once()

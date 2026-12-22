@@ -59,7 +59,7 @@ def telemetry(inputs, status, command, interface, after="", expected=None, *, in
     if pad and now - pad.stamp <= 0.3:
         state["pad"] = dict(via_state=pad.via_state, linked=pad.linked, axes=[number(x) for x in pad.axes],
                             keys=[name for i, name in enumerate(BUTTONS) if pad.keys & (1 << i)])
-    if scene and scene.jpeg and (scene.held or now - scene.stamp <= 0.75):
+    if scene and scene.visible_on_web(now):
         camera = dict(stamp=str(scene.stamp), fps=number(scene.fps), boxes=scene.boxes,
                       box_label="person" if scene.boxes else None,
                       person_gestures=scene.person_gestures if not scene.held else (),
@@ -206,7 +206,7 @@ class Handler(BaseHTTPRequestHandler):
                         gestures=asdict(settings) if settings else None,
                         interacting=self.server.interacting, sport=None)
             scene = inputs.scene
-            data["streaming"] = bool(scene and not scene.held and time.monotonic() - scene.stamp <= 0.75 and scene.jpeg)
+            data["streaming"] = bool(scene and not scene.held and scene.visible_on_web(time.monotonic()))
             if time.monotonic() - inputs.sport_stamp <= 0.5:
                 data["sport"] = dict(error=inputs.error, ready=not inputs.sport_fault(
                     time.monotonic(), self.server.expected, interacting=self.server.interacting,

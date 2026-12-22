@@ -51,6 +51,14 @@ class StatusTests(unittest.TestCase):
         for key in ("pad", "camera", "sport", "distance"):
             self.assertIsNone(result[key])
 
+    def test_slow_inference_keeps_web_frame_without_extending_control_age(self):
+        now = time.monotonic()
+        scene = Scene(now - 1., jpeg=b"frame", published_at=now)
+        inputs = replace(self.inputs, scene=scene)
+        self.assertTrue(telemetry(inputs, "", "", "")["camera"])
+        self.assertEqual(inputs.perception_fault(now, True, False), "等待实时画面")
+        self.assertFalse(scene.visible_on_web(now + .8))
+
     def test_nonfinite_data(self):
         inputs = replace(self.inputs, distance=nan, velocity=(nan, 0, 0))
         result = telemetry(inputs, "", "", "")

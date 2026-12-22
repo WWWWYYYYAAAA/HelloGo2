@@ -1,6 +1,8 @@
 """从 Go2 前置相机检测人体与手势。推理在独立线程中进行。"""
 
 import math
+import os
+import platform
 import time
 from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
@@ -22,6 +24,12 @@ class Scene:
     held: bool = False
     hand_landmarks: tuple = ()  # 每只手 21 个点，坐标相对于完整相机画面
     person_gestures: tuple = ()  # 与 boxes 一一对应。gesture 仅表示可供控制器使用的唯一手势。
+
+    # 网页按推理结果发布时刻判断更新情况。控制逻辑始终使用取帧前的 stamp。
+    published_at: float = 0.0
+
+    def visible_on_web(self, now):
+        return bool(self.jpeg) and (self.held or 0 <= now - (self.published_at or self.stamp) <= .75)
 
     @property
     def interaction_target(self):
@@ -76,7 +84,9 @@ class Detector:
     def __init__(self, directory: Path, stack: ExitStack, *, yolo_only=False):
         import cv2
 
-        cv2.setNumThreads(2)
+        # PC2 的 Orin NX 上 4 线程比 2 线程快，继续增加线程会加大抖动。
+        arm = platform.machine().lower() in ("arm64", "aarch64")
+        cv2.setNumThreads(4 if arm and (os.cpu_count() or 1) >= 6 else 2)
         self.net = cv2.dnn.readNetFromONNX(str(directory / "yolov8n.onnx"))
         self.hands = None
         self.last_near = -math.inf
@@ -257,7 +267,8 @@ class Camera:
                         self.stop.wait(0.5)
                         continue
                     try:
-                        frame = decode(data)
+                        raw = bytes(data)
+                        frame = decode(raw)
                     except (ValueError, cv2.error):
                         # 保留原时间戳和 JPEG，仅用于网页。连续坏帧不重复复制。
                         if self._display and not self._display.held:
@@ -273,11 +284,16 @@ class Camera:
                     scene = (detector.detect(frame, stamp) if detector is not None
                              else Scene(stamp, has_yolo=False, has_gestures=False))
                     if self.web:
-                        ok, jpeg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
-                        if not ok:
-                            raise RuntimeError("网页视频编码失败")
+                        # 已经成功解码的相机 JPEG 可直接用于网页，不必再次压缩 1080p 图像。
+                        if raw.startswith(b"\xff\xd8") and raw.endswith(b"\xff\xd9"):
+                            jpeg = raw
+                        else:
+                            ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
+                            if not ok:
+                                raise RuntimeError("网页视频编码失败")
+                            jpeg = encoded.tobytes()
                         fps = 1 / (stamp - previous) if previous is not None else 0
-                        scene = replace(scene, jpeg=jpeg.tobytes(), fps=fps)
+                        scene = replace(scene, jpeg=jpeg, fps=fps, published_at=time.monotonic())
                         previous = stamp
                     self.warning = ""
                     self._display = scene
