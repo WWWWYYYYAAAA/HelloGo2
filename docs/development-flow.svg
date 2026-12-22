@@ -113,15 +113,25 @@
   <!-- Go2 raises its front paw -->
   <g id="go2-greeting" transform="translate(1688 810)" stroke="#263B40" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
     <path d="M-74 74H95" stroke="#CCD7D6"/>
-    <!-- The far foreleg reaches forward to greet. -->
-    <path d="M-39-28-67 22-104-1M42-24 79 9 32 63" stroke="#708688" stroke-width="14" fill="none"/>
     <defs>
+      <g id="knee-pivot">
+        <circle r="11" stroke-width="4"/>
+        <circle r="4.5" fill="none" stroke-width="3"/>
+      </g>
       <g id="ball-foot">
         <circle r="10" stroke-width="3"/>
         <path d="M-5-2Q-4-5-1-5.5" stroke="#fff" stroke-opacity=".6" fill="none" stroke-width="2.3"/>
       </g>
     </defs>
-    <use xlink:href="#ball-foot" x="31" y="62.5" fill="#82999A" stroke="#607879"/>
+    <!-- Equal links measured between joint centres. The far foreleg waves. -->
+    <g stroke="#607879" fill="#B7C9CA">
+      <path d="M-59.5 18.5-106-2M68.75 17.75 27 62.5" stroke-width="12"/>
+      <path d="M-39-28-59.5 18.5M24-24 68.75 17.75" stroke-width="24"/>
+      <path d="M-39-28-59.5 18.5M24-24 68.75 17.75" stroke="#839A9C" stroke-width="16"/>
+      <use xlink:href="#knee-pivot" x="-59.5" y="18.5"/>
+      <use xlink:href="#knee-pivot" x="68.75" y="17.75"/>
+    </g>
+    <use xlink:href="#ball-foot" x="27" y="62.5" fill="#82999A" stroke="#607879"/>
     <use xlink:href="#ball-foot" x="-106" y="-2" fill="#354F58"/>
     <path d="M-112-20l-2-11m-8 18-8-6m30-1 4-9" stroke="#007D71"/>
     <!-- High rounded nose, low camera housing and sloping back. -->
@@ -129,10 +139,15 @@
     <path id="camera-dome" d="M-87-33H-53A17 17 0 0 1-87-33Z" fill="#101619" stroke="#101619"/>
     <circle cx="-74" cy="-25" r="4.5" stroke="none" fill="#42E3BC"/>
     <path d="M-9-39 20-36M-6-31 12-29" stroke-width="3.5" stroke="#007D71"/>
-    <!-- Both supporting legs bend back at the knee, then taper into rounded feet. -->
-    <path d="M-35-27Q-9-9 1 4L-44 56Q-51 65-38 66L19 9Q23 5 17-1L-22-40Z" fill="#E2EDED"/>
-    <path d="M58-18Q81 4 99 11L60 57Q55 65 69 66L117 15Q121 11 115 5L71-34Z" fill="#E2EDED"/>
-    <path d="M1 4 13 7M99 11 111 13" stroke="#708688" stroke-width="3"/>
+    <!-- Near legs, 24-unit thighs and 12-unit shins including outlines. -->
+    <g fill="none">
+      <path d="M10.25 19.25-43 62.5M108.25 17.25 64 62.5" stroke-width="12"/>
+      <path d="M10.25 19.25-43 62.5M108.25 17.25 64 62.5" stroke="#E2EDED" stroke-width="5"/>
+      <path d="M-33-34 10.25 19.25M63-27 108.25 17.25" stroke-width="24"/>
+      <path d="M-33-34 10.25 19.25M63-27 108.25 17.25" stroke="#E2EDED" stroke-width="16"/>
+    </g>
+    <use xlink:href="#knee-pivot" x="10.25" y="19.25" fill="#fff"/>
+    <use xlink:href="#knee-pivot" x="108.25" y="17.25" fill="#fff"/>
     <ellipse cx="-33" cy="-34" rx="16" ry="15" fill="#fff"/>
     <ellipse cx="63" cy="-27" rx="16" ry="15" fill="#fff"/>
     <path d="M-38-40a8 8 0 0 1 11 1M58-33a8 8 0 0 1 11 1" stroke="#007D71" stroke-width="3.5" fill="none"/>
