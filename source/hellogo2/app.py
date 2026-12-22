@@ -122,8 +122,8 @@ def run(args):
             if not args.drive:
                 print(f"抬头{'开启' if args.look else '关闭'}，舞蹈{'开启' if args.dance else '关闭'}。")
                 if not capture:
-                    print(f"前跳和前扑{'开启' if args.allow_forward else '仅预览'}，"
-                          f"手势测距{'开启' if args.gesture_clearance else '关闭'}，请确认前方及落点无人。")
+                    print(f"前跳和前扑{'长按 L2 一秒解锁一次，前方须超过 1.50 米' if args.allow_forward else '仅预览'}，"
+                          f"普通动作测距{'开启' if args.gesture_clearance else '关闭'}，请确认前方及落点无人。")
             print("真机模式，请先确认原厂手柄可用、机器狗已站稳、场地已清空。")
         else:
             print("只读监测，原厂手柄仍有效。")
@@ -157,7 +157,8 @@ def run(args):
                 status, command = controller.status, session.command
                 if web:
                     web.interacting = controller.interacting
-                    web.action_locked = controller.interacting and bool(controller.action)
+                    web.action_locked = controller.interacting and (bool(controller.action) or controller.action_stopping)
+                    web.forward_unlocked = controller.unlocked_at is not None
                     web.expected = controller.expected
                 if status != last_status:
                     detail = f"（当前 {inputs.distance:.2f} m）" if status.startswith(("前方距离不足", "请保持周围空旷")) else ""
@@ -190,7 +191,7 @@ def start(*, monitor=False, drive=False, speaker=None, capture=None):
                              help="前跳和前扑改为仅预览，默认允许执行")
         forward.add_argument("--allow-forward", action="store_true", help=argparse.SUPPRESS)
         parser.add_argument("--gesture-clearance", action="store_true",
-                            help="开启手势前方测距，默认关闭。可在主看板设置距离")
+                            help="开启普通动作测距。前跳和前扑始终要求长按 L2 解锁且前方超过 1.50 米")
         parser.set_defaults(dance=True, look=True, allow_forward=True)
         for name, description in (("look", "行人靠近时抬头"), ("dance", "手势触发舞蹈")):
             group = parser.add_mutually_exclusive_group()

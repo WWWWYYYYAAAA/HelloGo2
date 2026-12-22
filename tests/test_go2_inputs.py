@@ -6,7 +6,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-from source.hellogo2.control import ACTIONS, Controller, GestureSettings, L1, R1, ZERO
+from source.hellogo2.control import ACTIONS, FORWARD, Controller, GestureSettings, L1, L2, R1, ZERO
 from source.hellogo2.dashboard import telemetry
 from source.hellogo2.robot import Sensors, SportSession
 from source.hellogo2.vision import Scene
@@ -56,7 +56,44 @@ class Go2Inputs(unittest.TestCase):
         self.assertTrue(x.pad.via_state and x.pad.linked)
         self.assertTrue(self.ctrl.interacting)
 
-    def test_linked_state_alone_can_interrupt_dance(self):
+    def test_l2_between_ticks_release_restarts_hold_and_r1_revokes_unlock(self):
+        self.enter()
+        self.ctrl.announce = Mock()
+        for _ in range(17):
+            self.frame(L2, direct=True)
+        self.sensors.on_pad(SimpleNamespace(keys=0, lx=0., ly=0., rx=0., ry=0.))
+        for _ in range(10):
+            self.frame(L2, direct=True)
+        self.assertIsNone(self.ctrl.unlocked_at)
+        for _ in range(30):
+            self.frame(L2, direct=True)
+        self.frame(direct=True)
+        self.ctrl.announce.assert_called_once_with("Jump and pounce unlocked.")
+        self.assertIsNotNone(self.ctrl.unlocked_at)
+        self.frame(R1, direct=True)
+        self.assertIsNone(self.ctrl.unlocked_at)
+        self.assertTrue(self.ctrl.interacting)
+
+    def test_forward_after_pose_only_uses_new_distance_not_new_gesture(self):
+        self.ctrl.look = True
+        self.sport.FrontPounce.return_value = 0
+        self.enter()
+        for _ in range(24):
+            self.frame(L2, direct=True)
+        self.frame(person=True, direct=True)
+        for _ in range(15):
+            self.frame(code=1091, gesture="thumbs_down", pitch=-.2, distance=math.inf)
+            if self.ctrl.pending_gesture:
+                break
+        self.assertIsNotNone(self.ctrl.pending_gesture)
+        for _ in range(14):
+            self.frame(distance=math.inf)
+        self.sport.FrontPounce.assert_not_called()
+        self.frame(distance=1.51)
+        self.sport.FrontPounce.assert_called_once()
+        self.assertIsNone(self.ctrl.unlocked_at)
+
+    def test_linked_state_alone_can_interrupt_action(self):
         self.ctrl.dance = True
         self.enter()
         for _ in range(12):
@@ -66,10 +103,10 @@ class Go2Inputs(unittest.TestCase):
         self.frame(direct=True)
         for _ in range(20):
             self.frame(R1)
-        self.assertTrue(self.ctrl.dance_stopping)
+        self.assertTrue(self.ctrl.action_stopping)
         for _ in range(14):
             self.frame()
-        self.assertFalse(self.ctrl.dance_stopping)
+        self.assertFalse(self.ctrl.action_stopping)
         self.assertTrue(self.ctrl.interacting)
         self.assertEqual(self.sport.method_calls, [call.StopMove()])
 
@@ -197,7 +234,7 @@ class Go2Inputs(unittest.TestCase):
                 self.sport.reset_mock()
                 for _ in range(12):
                     self.frame(gesture=gesture)
-                self.assertEqual(self.ctrl.status, "等待动作完成")
+                self.assertEqual(self.ctrl.status, "等待动作完成，单按 R1 取消")
                 for code, height, pitch in ((100, .13, -.6), (1006, .55, .7), (2005, .0, 0.),
                                             (2005, math.nan, math.nan), (100, .18, .1)):
                     x = self.frame(code=code, height=height, pitch=pitch, speed=.23)
@@ -221,6 +258,9 @@ class Go2Inputs(unittest.TestCase):
                 method = "Heart" if action == "Love" else action
                 getattr(self.sport, method).return_value = 0
                 self.sport.reset_mock()
+                if gesture in FORWARD:
+                    for _ in range(24):
+                        self.frame(L2)
                 for _ in range(30):
                     self.frame(gesture=gesture, boxes=((.01, .15, .32, .7, .95),))
                     if self.ctrl.action:
@@ -255,6 +295,38 @@ class Go2Inputs(unittest.TestCase):
             self.frame(gesture="fist")
         self.sport.Sit.assert_called_once_with()
         self.sport.reset_mock()
+
+    def test_r1_cancels_automatic_rise_and_stays_in_gesture_mode(self):
+        self.start_sit()
+        self.frame(R1, code=1007, height=.16)
+        for _ in range(130):
+            self.frame(code=1007, height=.16)
+        self.assertEqual(self.sport.method_calls, [call.StopMove()])
+        self.assertTrue(self.ctrl.interacting)
+        for _ in range(24):
+            self.frame(L1, code=1007, height=.16)
+        self.sport.SwitchJoystick.assert_called_once_with(True)
+
+    def test_r1_cancels_rise_in_progress(self):
+        self.start_sit()
+        for _ in range(106):
+            self.frame(code=1007, height=.16)
+        self.sport.RiseSit.assert_called_once()
+        self.frame(R1, code=1006)
+        for _ in range(25):
+            self.frame()
+        self.assertEqual(self.sport.method_calls, [call.RiseSit(), call.StopMove()])
+        self.assertTrue(self.ctrl.interacting)
+        self.assertFalse(self.ctrl.action_stopping)
+
+    def test_r1_stops_look_until_person_leaves(self):
+        self.pose_without_range()
+        self.sport.reset_mock()
+        self.frame(R1, code=1091, pitch=-.1, person=True)
+        for _ in range(32):
+            self.frame(person=True)
+        self.assertTrue(self.ctrl.interacting)
+        self.assertEqual(self.sport.method_calls, [call.StopMove()])
 
     def test_sit_feedback_keeps_gesture_mode_until_standing(self):
         self.start_sit()

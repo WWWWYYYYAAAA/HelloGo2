@@ -201,7 +201,8 @@ class Handler(BaseHTTPRequestHandler):
             inputs, status, _, interface = self.server.latest
             settings = self.server.gesture_settings
             data = dict(interface=interface, status=status, program=self.server.program,
-                        dance=self.server.dance, allow_forward=bool(settings and settings.allow_forward),
+                        dance=self.server.dance, forwardUnlocked=self.server.forward_unlocked,
+                        allow_forward=bool(settings and settings.allow_forward),
                         gestures=asdict(settings) if settings else None,
                         interacting=self.server.interacting, sport=None)
             scene = inputs.scene
@@ -217,6 +218,7 @@ class Handler(BaseHTTPRequestHandler):
             data = telemetry(*self.server.latest, after=after, expected=self.server.expected,
                              interacting=self.server.interacting, action_locked=self.server.action_locked)
             data["interacting"] = self.server.interacting
+            data["forwardUnlocked"] = self.server.forward_unlocked
             if self.server.gesture_settings is not None:
                 with self.server.gesture_lock:
                     data["gestures"] = asdict(self.server.gesture_settings)
@@ -267,6 +269,7 @@ def serve(host, port, interface, initial, program="monitor", dance=False, *, spe
         server.program = program
         server.interacting = False
         server.action_locked = False
+        server.forward_unlocked = False
         server.expected = None
         server.dance = dance
         server.gesture_settings = None

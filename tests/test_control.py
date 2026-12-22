@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
-from source.hellogo2.control import Controller, GestureSettings, Inputs, L1, MAX_SPEED, Pad, ZERO, load_route
+from source.hellogo2.control import Controller, GestureSettings, Inputs, L1, R1, MAX_SPEED, Pad, ZERO, load_route
 from source.hellogo2.robot import Sensors, SportSession
 from source.hellogo2.vision import Scene, classify
 
@@ -30,6 +30,17 @@ class ControlTests(unittest.TestCase):
         for i in range(1, 12):
             self.step(i)
         self.assertEqual(self.sport.method_calls, [call.SwitchJoystick(False), call.StopMove()])
+
+    def test_r1_stops_route_without_auto_resume(self):
+        self.arm()
+        self.step(12, 0)
+        self.assertTrue(self.session.moving)
+        self.sport.reset_mock()
+        self.step(13, R1)
+        for i in range(14, 65):
+            self.step(i, 0)
+        self.assertTrue(self.control.interacting)
+        self.assertEqual(self.sport.method_calls, [call.StopMove()])
 
     def test_starts_held(self):
         for i in range(20):
@@ -177,7 +188,7 @@ class ControlTests(unittest.TestCase):
                 self.sport.SwitchJoystick.assert_called_once_with(False)
 
     def test_route_keeps_its_own_threshold(self):
-        self.control.configure(GestureSettings(True, True, .1, .3))
+        self.control.configure(GestureSettings(True, True, .1, 1.5))
         self.arm()
         self.step(12, 0)
         self.step(13, 0, distance=.35)

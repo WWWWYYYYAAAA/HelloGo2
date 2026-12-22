@@ -77,9 +77,11 @@ class OutputTests(unittest.TestCase):
         with patch.object(speaker, "send") as send, patch.object(speaker, "create_publisher"):
             self.assertTrue(self.output.enqueue(speaker.PLAY, "Hello").result(1))
             self.assertEqual(send.call_args.args[:2], (speaker.PLAY, "Hello"))
-        self.output.select("builtin")
-        self.output.hub.play.side_effect = None
-        self.assertTrue(self.output.enqueue(speaker.SAY, "Gesture mode.").result(1))
+        with patch.object(speaker, "stop_clip") as stop:
+            self.output.select("builtin")
+            self.output.hub.play.side_effect = None
+            self.assertTrue(self.output.enqueue(speaker.SAY, "Gesture mode.").result(1))
+            stop.assert_called_once_with(self.output.publishers[speaker.PLAY], "Hello")
         self.assertEqual(self.output.hub.play.call_args.args[:2], (speaker.SAY, "Gesture mode."))
 
     def test_stop_external_dance_is_ordered_and_does_not_mute_speech(self):
@@ -87,24 +89,24 @@ class OutputTests(unittest.TestCase):
         calls = []
         with patch.object(speaker, "create_publisher", side_effect=lambda topic: topic), \
                 patch.object(speaker, "send", side_effect=lambda t, v, p: calls.append((p, v))), \
-                patch.object(speaker, "stop_dance", side_effect=lambda p: calls.append((p, "stop"))):
+                patch.object(speaker, "stop_clip", side_effect=lambda p, name: calls.append((p, "stop " + name))):
             self.assertTrue(self.output.enqueue(speaker.PLAY, "Dance2").result(1))
             self.output.stop_playback()
             self.output.stop_playback()
             self.assertTrue(self.output.enqueue(speaker.SAY, "Hi").result(1))
-            self.assertEqual(calls, [(speaker.PLAY, "Dance2"), (speaker.PLAY, "stop"),
+            self.assertEqual(calls, [(speaker.PLAY, "Dance2"), (speaker.PLAY, "stop Dance2"),
                                      (speaker.SAY, "Hi")])
             self.output.publishers.clear()
 
-    def test_stop_cancels_queued_music_but_keeps_text(self):
+    def test_stop_cancels_queued_greeting_but_keeps_text(self):
         gate = threading.Event()
         self.output.hub.play.side_effect = lambda *_: gate.wait(1)
         text = self.output.enqueue(speaker.SAY, "Hello!")
-        dance = self.output.enqueue(speaker.PLAY, "Dance2")
+        greeting = self.output.enqueue(speaker.PLAY, "Hello")
         self.output.stop_playback()
         gate.set()
         self.assertTrue(text.result(2))
-        self.assertFalse(dance.result(2))
+        self.assertFalse(greeting.result(2))
         self.output.hub.play.assert_called_once()
 
     def test_audio_error_does_not_abort_control_or_fallback(self):

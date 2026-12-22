@@ -56,13 +56,13 @@ class DanceStopTests(unittest.TestCase):
         self.future.set_result(0)
         for i in range(32, 40):
             self.tick(i, speed=.2)
-        self.assertTrue(self.controller.dance_stopping)
+        self.assertTrue(self.controller.action_stopping)
         for i in range(40, 56):
             self.tick(i, gesture="double_index")
-        self.assertTrue(self.controller.dance_stopping)
+        self.assertTrue(self.controller.action_stopping)
         self.assertEqual(self.worker.submit.call_count, 1)
         self.tick(56)
-        self.assertFalse(self.controller.dance_stopping)
+        self.assertFalse(self.controller.action_stopping)
         self.assertEqual(self.controller.action, "")
         self.assertTrue(self.controller.interacting)
         self.assertEqual(self.sport.method_calls, [call.StopMove()])
@@ -99,7 +99,7 @@ class DanceStopTests(unittest.TestCase):
         self.long.SwitchJoystick.assert_not_called()
         self.assertTrue(self.controller.interacting and self.session.active)
         self.controller.announce.assert_not_called()
-        self.assertFalse(self.controller.dance_stopping)
+        self.assertFalse(self.controller.action_stopping)
         for i in range(40, 48):
             self.tick(i, gesture="palm")
         self.worker.submit.assert_called_with(self.long.Hello)

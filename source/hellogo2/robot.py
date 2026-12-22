@@ -6,7 +6,7 @@ import time
 from dataclasses import replace
 from threading import Lock
 
-from .control import Inputs, L1, R1, R2, Pad, ZERO
+from .control import Inputs, L1, L2, R1, R2, Pad, ZERO
 
 LOOK_PITCH = -0.78  # rad，与 deploy_robot_1Dec 的 Euler 请求一致
 
@@ -19,11 +19,15 @@ class Sensors:
         self.remote_tick = None
         self.require_remote = False
         self.last_other = -math.inf
+        self.last_not_l2 = -math.inf
         self.last_r1 = -math.inf
         self.last_r2 = -math.inf
 
     def _record_keys(self, keys, now):
         # 两次控制循环之间可能已经按下并松开。单按不能覆盖混按记录。
+        if keys == L2:
+            return
+        self.last_not_l2 = now
         if keys == R1:
             self.last_r1 = now
         elif keys == R2:
@@ -99,7 +103,8 @@ class Sensors:
                 changes = direct.changes + int(direct.keys != remote.keys) if direct else 0
                 pad = replace(remote, changes=changes)
             if pad:
-                pad = replace(pad, last_other=self.last_other, last_r1=self.last_r1, last_r2=self.last_r2)
+                pad = replace(pad, last_other=self.last_other, last_r1=self.last_r1,
+                              last_r2=self.last_r2, last_not_l2=self.last_not_l2)
             return replace(self.latest, scene=scene, pad=pad, remote=remote)
 
     def subscribe(self, stack):
@@ -158,20 +163,25 @@ class SportSession:
             self.pose_started = None
             self.pose_until = self.clock() + 0.5
 
-    def stop_music(self):
+    def stop_action_audio(self):
         if self.stop_audio:
             try:
                 self.stop_audio()
             except Exception as exc:
-                print(f"停止舞蹈录音失败，{exc}", flush=True)
+                print(f"停止动作录音失败，{exc}", flush=True)
 
-    def interrupt_dance(self):
-        # 不等待停车回执才停音乐。已派发的动作必须由机器人端处理 StopMove。
+    def interrupt_action(self):
+        # 先停动作录音。已派发的动作由机器人端处理 StopMove。
         if self.pending is not None and self.pending.cancel():
             self.pending = None
-        self.stop_music()
+        self.stop_action_audio()
         code = self.sport.StopMove()
         self.command = "StopMove" if not code else f"StopMove (RPC {code})"
+        if not code:
+            self.moving = self.tilted = False
+            if self.pose_started is not None:
+                self.pose_started = None
+                self.pose_until = self.clock() + 0.5
         return code
 
     def release(self):

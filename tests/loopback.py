@@ -153,12 +153,18 @@ def test_loopback(stack):
     while len(clips) < 5 and time.monotonic() < until:
         time.sleep(.02)
     assert clips[-1] == speaker.STOP_DANCE, clips
+    assert play_output.enqueue(speaker.PLAY, "Heart").result(1)
+    play_output.stop_playback()
+    until = time.monotonic() + 2
+    while len(clips) < 7 and time.monotonic() < until:
+        time.sleep(.02)
+    assert clips[-2:] == ["Heart", speaker.STOP_CLIP], clips
     requests.clear()
     hold_dance = True
     session.audio = None
     session.action("Dance2")
     assert dancing.wait(2) and session.action_pending()
-    assert session.interrupt_dance() == 0
+    assert session.interrupt_action() == 0
     assert session.pending.result(timeout=2) == 0
     assert not session.action_pending()
     assert [r[0] for r in requests] == [1023, 1003], requests

@@ -5,7 +5,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
-from source.hellogo2.control import ACTIONS, Controller, GestureSettings, Inputs, L1, Pad, ZERO
+from source.hellogo2.control import ACTIONS, FORWARD, Controller, GestureSettings, Inputs, L1, L2, R1, Pad, ZERO
 from source.hellogo2.dashboard import telemetry
 from source.hellogo2.robot import SportSession
 from source.hellogo2.vision import Detector, Scene, classify
@@ -191,11 +191,62 @@ class GestureControlTests(unittest.TestCase):
             self.group(i, "", "victory")
         self.sport.Dance1.assert_called_once_with()
 
-    def test_multiple_people_still_block_forward_actions(self):
+    def unlock(self, start=12):
+        for i in range(start, start + 12):
+            self.frame(i, "", keys=L2)
+        self.frame(start + 12, "")
+        self.assertIsNotNone(self.ctrl.unlocked_at)
+        return start + 13
+
+    def test_one_person_can_signal_forward_but_two_signals_conflict(self):
         self.arm()
-        for i in range(12, 36):
-            self.group(i, "thumbs_up", "")
+        start = self.unlock()
+        for i in range(start, start + 8):
+            self.group(i, "thumbs_up", "thumbs_up")
         self.sport.FrontJump.assert_not_called()
+        for i in range(start + 8, start + 16):
+            self.group(i, "thumbs_up", "")
+        self.sport.FrontJump.assert_called_once()
+
+    def test_r1_cancels_each_action_once_without_handoff(self):
+        for gesture, (action, _) in ACTIONS.items():
+            with self.subTest(gesture=gesture):
+                self.arm()
+                self.session.stop_audio = Mock()
+                start = self.unlock() if gesture in FORWARD else 12
+                for i in range(start, start + 8):
+                    self.frame(i, gesture)
+                self.assertEqual(self.ctrl.action, action)
+                self.sport.reset_mock()
+                for i in range(start + 8, start + 24):
+                    self.frame(i, gesture, keys=R1 if i < start + 11 else 0)
+                self.assertTrue(self.ctrl.action_stopping)
+                self.frame(start + 24, "")
+                self.assertFalse(self.ctrl.action_stopping)
+                self.assertTrue(self.ctrl.interacting and self.session.active)
+                self.assertEqual(self.sport.method_calls, [call.StopMove()])
+                self.session.stop_audio.assert_called_once_with()
+                for i in range(start + 25, start + 33):
+                    self.frame(i, "palm")
+                self.sport.Hello.assert_called_once()
+
+    def test_r1_cancels_recognition_and_all_pending_actions(self):
+        for gesture in ACTIONS:
+            for pending in (False, True):
+                with self.subTest(gesture=gesture, pending=pending):
+                    self.arm()
+                    start = self.unlock() if gesture in FORWARD else 12
+                    self.frame(start, gesture)
+                    if pending:
+                        self.ctrl.pending_gesture = (gesture, self.now)
+                    self.sport.reset_mock()
+                    self.frame(start + 1, gesture, keys=R1)
+                    for i in range(start + 2, start + 18):
+                        self.frame(i, gesture)
+                    self.assertIsNone(self.ctrl.pending_gesture)
+                    self.assertIsNone(self.ctrl.unlocked_at)
+                    self.assertTrue(self.ctrl.interacting)
+                    self.assertFalse(self.sport.method_calls)
 
     def test_nine_actions(self):
         methods = dict(two_palms="Stretch", palm="Hello", heart="Heart", two_fists="Scrape",
@@ -205,8 +256,10 @@ class GestureControlTests(unittest.TestCase):
         for gesture, method in methods.items():
             with self.subTest(gesture=gesture):
                 self.arm()
-                for i in range(12, 32):
-                    self.frame(i, gesture, distance=.1 if i % 2 else float("nan"))
+                start = self.unlock() if gesture in FORWARD else 12
+                for i in range(start, start + 12):
+                    distance = 1.51 if gesture in FORWARD else (.1 if i % 2 else float("nan"))
+                    self.frame(i, gesture, distance=distance)
                 self.assertFalse(self.ctrl.blocked)
                 getattr(self.sport, method).assert_called_once_with()
                 if gesture == "heart":
@@ -216,32 +269,85 @@ class GestureControlTests(unittest.TestCase):
                 else:
                     self.audio.assert_not_called()
 
-    def test_forward_gates_and_opt_out(self):
-        for enabled, params in [(False, {}), (True, dict(x=.32)),
-                                (True, dict(distance=3.)), (True, dict(pitch=.15))]:
-            self.arm(allow_forward=enabled, gesture_clearance="distance" in params)
-            for i in range(12, 32):
-                self.frame(i, "thumbs_up", **params)
-            self.sport.FrontJump.assert_not_called()
-        self.arm(allow_forward=False)
-        for i in range(12, 32):
-            self.frame(i, "thumbs_down")
-        self.sport.FrontPounce.assert_not_called()
+    def test_l2_toggle_once_per_hold_and_relock_during_leveling(self):
+        self.arm()
+        self.frame(12, "")
+        self.ctrl.announce = Mock()
+        for i in range(13, 21):
+            self.frame(i, "", L2)
+        self.frame(21, "")
+        self.assertIsNone(self.ctrl.unlocked_at)
+        for i in range(22, 47):
+            self.frame(i, "thumbs_up", L2)
+        self.ctrl.announce.assert_called_once_with("Jump and pounce unlocked.")
+        self.assertIsNotNone(self.ctrl.unlocked_at)
+        self.frame(47, "")
+        self.ctrl.pending_gesture = ("thumbs_up", self.now)
+        for i in range(48, 73):
+            self.frame(i, "thumbs_up", L2)
+        self.assertIsNone(self.ctrl.unlocked_at)
+        self.assertIsNone(self.ctrl.pending_gesture)
+        self.assertEqual(self.ctrl.announce.call_args_list, [
+            call("Jump and pounce unlocked."), call("Jump and pounce locked.")])
+        self.sport.FrontJump.assert_not_called()
 
-    def test_forward_requires_new_range_and_same_gesture_after_leveling(self):
-        for changed in ("gone", "other", "old_range", "two_people", "still_valid"):
-            with self.subTest(changed=changed):
-                self.arm(gesture_clearance=True)
-                self.ctrl.pending_gesture = ("thumbs_up", 1.2)
-                self.now = t = 1.3
-                boxes = ((.01, .15, .32, .7, .95),)
-                gesture = {"gone": "", "other": "thumbs_down"}.get(changed, "thumbs_up")
-                scene = Scene(t, True, gesture, boxes * (2 if changed == "two_people" else 1))
-                data = Inputs(Pad(t, 0), 4., 1.1 if changed == "old_range" else t,
-                              0, t, scene, attitude=(0., 0.))
-                self.ctrl.tick(t, data)
-                self.assertEqual(self.sport.FrontJump.call_count, int(changed == "still_valid"))
-                self.sport.FrontPounce.assert_not_called()
+    def test_forward_always_requires_unlock_and_fresh_clearance(self):
+        for name in FORWARD:
+            for enabled, held, distance in [(False, True, 4.), (True, False, 4.),
+                                           (True, True, 1.5), (True, True, 1.49),
+                                           (True, True, float("nan")), (True, True, float("inf"))]:
+                with self.subTest(name=name, enabled=enabled, held=held, distance=distance):
+                    self.arm(allow_forward=enabled)
+                    for i in range(12, 24):
+                        self.frame(i, "", L2 if held else 0)
+                    for i in range(24, 39):
+                        self.frame(i, name, distance=distance)
+                    getattr(self.sport, ACTIONS[name][0]).assert_not_called()
+                    self.assertTrue(self.ctrl.interacting)
+
+    def test_stale_or_invalid_range_does_not_consume_unlock(self):
+        self.arm()
+        start = self.unlock()
+        for i in range(start, start + 8):
+            self.now = t = i / 10
+            self.ctrl.tick(t, Inputs(Pad(t, 0), 4., t - .51, 0, t, Scene(t, gesture="thumbs_up")))
+        self.sport.FrontJump.assert_not_called()
+        self.assertIsNotNone(self.ctrl.unlocked_at)
+        self.frame(start + 8, "")
+        for i in range(start + 9, start + 16):
+            self.frame(i, "thumbs_up", x=.32, distance=1.51)
+        self.sport.FrontJump.assert_called_once()
+
+    def test_settings_change_and_mode_exit_revoke_unlock(self):
+        self.arm()
+        self.unlock()
+        self.ctrl.configure(GestureSettings(forward_distance=2.0))
+        self.assertIsNone(self.ctrl.unlocked_at)
+        start = self.unlock(25)
+        for i in range(start, start + 12):
+            self.frame(i, "", L1)
+        self.assertFalse(self.ctrl.interacting)
+        self.assertIsNone(self.ctrl.unlocked_at)
+
+    def test_forward_consumes_unlock_and_waits_for_new_range_after_leveling(self):
+        for name in FORWARD:
+            with self.subTest(gesture=name):
+                self.arm()
+                start = self.unlock()
+                self.ctrl.pending_gesture = (name, self.now)
+                since = self.now
+                for i in range(start, start + 4):
+                    self.now = t = i / 10
+                    self.ctrl.tick(t, Inputs(Pad(t, 0), 4., since, 0, t, Scene(t)))
+                method = getattr(self.sport, ACTIONS[name][0])
+                method.assert_not_called()
+                self.frame(start + 4, "palm", distance=1.51)
+                method.assert_called_once()
+                self.assertIsNone(self.ctrl.unlocked_at)
+                for i in range(start + 5, start + 75):
+                    self.frame(i, "" if i < start + 60 else name)
+                method.assert_called_once()
+                self.sport.Hello.assert_not_called()
 
     def test_live_settings_drop_pending_and_require_new_gesture(self):
         self.arm(allow_forward=False)
@@ -251,7 +357,8 @@ class GestureControlTests(unittest.TestCase):
             self.frame(i, "thumbs_up")
         self.sport.FrontJump.assert_not_called()
         self.frame(36, "")
-        for i in range(37, 54):
+        start = self.unlock(37)
+        for i in range(start, start + 10):
             self.frame(i, "thumbs_up")
         self.sport.FrontJump.assert_called_once()
 
@@ -262,25 +369,24 @@ class GestureControlTests(unittest.TestCase):
                     self.arm()
                     self.ctrl.configure(GestureSettings(True, True, .8, 2.4))
                     self.frame(12, "")
-                    for i in range(13, 36):
+                    start = self.unlock(13) if gesture in FORWARD else 13
+                    for i in range(start, start + 12):
                         self.frame(i, gesture, distance=limit+delta)
                     self.assertEqual(getattr(self.sport, method).call_count, int(delta > 0))
 
     def test_hand_only_gestures_do_not_require_a_person_or_start_look_up(self):
         for name, (action, _) in ACTIONS.items():
             with self.subTest(name=name):
-                self.arm(look=True)
-                for i in range(12, 34):
+                self.arm()
+                start = self.unlock() if name in FORWARD else 12
+                self.ctrl.look = True
+                for i in range(start, start + 6):
                     self.now = t = i / 10
                     scene = Scene(t, gesture=name, hand_landmarks=(((.3, .4),) * 21,))
                     self.ctrl.tick(t, Inputs(Pad(t, 0), 4., t, 0, t, scene, attitude=(0., 0.)))
                 self.sport.Pose.assert_not_called()
                 self.sport.Euler.assert_not_called()
-                if name in ("thumbs_up", "thumbs_down"):
-                    getattr(self.sport, action).assert_not_called()
-                    self.assertIn("站位", self.ctrl.status)
-                else:
-                    getattr(self.sport, "Heart" if action == "Love" else action).assert_called_once()
+                getattr(self.sport, "Heart" if action == "Love" else action).assert_called_once()
                 self.assertTrue(self.ctrl.interacting)
 
     def test_confirmed_gesture_survives_empty_frame_or_another_sign(self):
@@ -334,7 +440,7 @@ class GestureControlTests(unittest.TestCase):
             self.frame(i, "victory")
         self.sport.Dance1.assert_called_once_with()
 
-    def test_fallback_cannot_use_a_bystanders_box_for_a_forward_action(self):
+    def test_fallback_cannot_unlock_a_forward_action(self):
         self.arm()
         for i in range(12, 32):
             self.now = t = i / 10
@@ -343,7 +449,7 @@ class GestureControlTests(unittest.TestCase):
                           person_gestures=("",))
             self.ctrl.tick(t, Inputs(Pad(t, 0), 4., t, 0, t, scene, attitude=(0., 0.)))
         self.sport.FrontJump.assert_not_called()
-        self.assertIn("站位", self.ctrl.status)
+        self.assertIn("长按 L2", self.ctrl.status)
 
     def test_seated_keeps_control_after_recentering_until_long_l1(self):
         self.arm()

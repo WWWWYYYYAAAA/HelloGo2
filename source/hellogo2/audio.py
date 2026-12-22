@@ -16,8 +16,8 @@ class SpeakerOutput:
         self.lock = Lock()
         self.volume_lock = Lock()
         self.cancel = Event()
-        self.music_cancel = Event()
-        self.external_music = None
+        self.clip_cancel = Event()
+        self.external_clip = None
         self.hub = None
         self.vui = None
         self.external_volume = None
@@ -47,31 +47,32 @@ class SpeakerOutput:
                 # 清除旧目标的待播项目，不把旧消息转发给另一个扬声器。
                 self.cancel.set()
                 self.cancel = Event()
-                self._cancel_music()
+                self._cancel_clips()
                 self.output = output
                 self.last_job = None
 
     def stop_playback(self):
-        """只取消本次舞曲，保留网页朗读和后续播放。"""
+        """只取消动作录音，保留网页朗读和后续播放。"""
         with self.lock:
-            self._cancel_music()
+            self._cancel_clips()
 
-    def _cancel_music(self):
-        old = self.music_cancel
+    def _cancel_clips(self):
+        old = self.clip_cancel
         old.set()
-        self.music_cancel = Event()
+        self.clip_cancel = Event()
         # 和点播走同一个工作线程及 DDS 发布器，避免停止指令抢在音乐前面。
         if self.output == "external":
             self.worker.submit(self._stop_external, old)
 
     def _stop_external(self, old):
-        if self.external_music is not old:
+        if not self.external_clip or self.external_clip[0] is not old:
             return
-        self.external_music = None
+        _, name = self.external_clip
+        self.external_clip = None
         try:
-            self.service.stop_dance(self.publishers[self.service.PLAY])
+            self.service.stop_clip(self.publishers[self.service.PLAY], name)
         except Exception as exc:
-            print(f"停止外置舞曲失败，{exc}", flush=True)
+            print(f"停止外置动作录音失败，{exc}", flush=True)
 
     def _vui(self):
         if self.vui is None:
@@ -119,8 +120,7 @@ class SpeakerOutput:
                 raise ValueError("音响已切换，请刷新")
             if self.cancel.is_set() or not self.slots.acquire(blocking=False):
                 return None
-            music = topic == self.service.PLAY and value in ("Dance1", "Dance2")
-            cancel = self.music_cancel if music else self.cancel
+            cancel = self.clip_cancel if topic == self.service.PLAY else self.cancel
             job = self.worker.submit(self._send, self.output, cancel, topic, value)
             job.add_done_callback(lambda _: self.slots.release())
             self.last_job = job
@@ -140,8 +140,8 @@ class SpeakerOutput:
                     self.publishers[topic] = self.service.create_publisher(topic)
                 if not cancel.is_set():
                     self.service.send(topic, value, self.publishers[topic])
-                    if topic == self.service.PLAY and value in ("Dance1", "Dance2"):
-                        self.external_music = cancel
+                    if topic == self.service.PLAY:
+                        self.external_clip = (cancel, value)
             return not cancel.is_set()
         except Exception as exc:
             print(f"音频发送失败（{output}），{exc}", flush=True)

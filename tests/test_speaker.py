@@ -80,22 +80,22 @@ class SpeakerTests(unittest.TestCase):
             path = Path(folder) / CLIPS["Hello"]
             path.touch()
             self.speaker.play(PLAY, "Hello")
-            stream.assert_called_once_with(path)
+            stream.assert_called_once_with(path, self.speaker.clip_cancel)
 
     @patch.object(Speaker, "_stream")
-    def test_stop_interrupts_only_the_dance_and_discards_old_music(self, stream):
+    def test_stop_interrupts_clip_and_discards_queued_clips(self, stream):
         with tempfile.TemporaryDirectory() as folder:
             self.speaker.audio_dir = Path(folder)
-            wav = Path(folder) / CLIPS["Dance1"]
+            wav = Path(folder) / CLIPS["Heart"]
             wav.touch()
-            old = self.speaker.music_cancel
-            player = self.speaker.music_player = Mock()
-            self.speaker.stop_dance()
+            old = self.speaker.clip_cancel
+            player = self.speaker.clip_player = Mock()
+            self.speaker.stop_clip()
             player.terminate.assert_called_once_with()
-            self.speaker.play(PLAY, "Dance1", music_cancel=old)
+            self.speaker.play(PLAY, "Heart", clip_cancel=old)
             stream.assert_not_called()
-            self.speaker.play(PLAY, "Dance1")
-            stream.assert_called_once_with(wav, self.speaker.music_cancel)
+            self.speaker.play(PLAY, "Heart")
+            stream.assert_called_once_with(wav, self.speaker.clip_cancel)
 
 
 @patch("tools.speaker.usb_address")

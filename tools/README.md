@@ -106,7 +106,8 @@ MCP01 的硬件音量最高为 100%。101–200% 会把硬件保持在上限，�
 | --- | --- | --- |
 | `rt/hellogo2/speaker/say` | `"Good morning!"` | 合成并朗读 1 到 120 个字符 |
 | `rt/hellogo2/speaker/play` | `"Hello"` | 按名称点播 PC2 上的录音 |
-| `rt/hellogo2/speaker/play` | `"StopDance"` | R1 停舞时立即中断当前舞曲，丢弃旧舞曲，不改变音量 |
+| `rt/hellogo2/speaker/play` | `"StopClip"` | R1 取消动作录音及其排队请求，保留文字朗读和音量 |
+| `rt/hellogo2/speaker/play` | `"StopDance"` | 舞曲沿用旧停止消息，新服务也会取消排队的动作录音 |
 | `rt/hellogo2/speaker/volume` | `"20"` | 0 到 200 的整数字符串，0 静音 |
 
 SDK2 默认域为 0。可在服务端和发送端同时指定 `--domain`。同域的设备都能向音响发消息，只在可信网络启动。两类播放请求按接收顺序逐条处理，最多等待 4 条，队满时丢弃新请求。音量单独处理。

@@ -1,7 +1,7 @@
 // 本地语言表。每行依次为简体中文、繁體中文、English。
 const locales = ['zh-CN', 'zh-TW', 'en'];
 const labels = {
- interactionOn: ['手势互动中 · 再长按 L1 一秒退出','手勢互動中 · 再長按 L1 一秒退出','Gesture mode · Hold L1 for 1s to exit'],
+ interactionOn: ['手势互动中 · R1 取消 · 长按 L1 退出','手勢互動中 · R1 取消 · 長按 L1 退出','Gesture mode · R1 to cancel · Hold L1 to exit'],
  voiceTitle: ['音响','音響','Speaker'],
  speakerOutput: ['声音输出','聲音輸出','Speaker output'],
  builtinSpeaker: ['机身喇叭','機身喇叭','Go2 speaker'],
@@ -118,9 +118,9 @@ const labels = {
  ],
  face: ['面向相机，张开一只手','面向相機，張開一隻手','Face the camera and open one hand'],
  faceText: [
-  '请轮流做手势。张开手掌保持约半秒，只让手入镜也可以。前跳和前扑需要人体框确认站位。',
-  '請輪流做手勢。張開手掌保持約半秒，只讓手入鏡也可以。前跳和前撲需要人體框確認站位。',
-  'Take turns. Hold an open palm for half a second. Only your hand needs to be visible. Jump and pounce require a person box to check position.'
+  '请轮流做手势。张开手掌保持 0.4 秒。只让手入镜也可以。',
+  '請輪流做手勢。張開手掌保持 0.4 秒。只讓手入鏡也可以。',
+  'Take turns. Hold an open palm for 0.4 seconds. Only your hand needs to be visible.'
  ],
  response: ['看回应，再放下手','看回應，再放下手','Wait for Go2 to respond'],
  manualText: [
@@ -135,7 +135,7 @@ const labels = {
  ],
  gestureSettings: ['手势动作设置','手勢動作設定','Gesture settings'],
  jumpSwitch: ['允许前跳和前扑','允許前跳和前撲','Allow jump and pounce'],
- rangeSwitch: ['手势安全距离判定','手勢安全距離判定','Check distance'],
+ rangeSwitch: ['普通动作测距','一般動作測距','Check distance for other actions'],
  normalRange: ['普通动作 (m)','一般動作 (m)','Other actions (m)'],
  jumpRange: ['前跳和前扑 (m)','前跳和前撲 (m)','Jump and pounce (m)'],
  gestureCode: ['终端手势设置码','終端機手勢設定碼','Gesture code from terminal'],
@@ -146,12 +146,12 @@ const labels = {
  settingsChanged: ['设置已在其他页面更改，请核对后再应用。','設定已在其他頁面變更，請核對後再套用。','Settings changed elsewhere. Check the latest values before applying.'],
  settingsError: ['未确认设置，请核对当前值。','未確認設定，請核對目前值。','Update unconfirmed. Check the current settings.'],
  badGestureCode: ['请核对终端显示的手势设置码。','請核對終端機顯示的手勢設定碼。','Check the gesture code in the terminal.'],
- badRange: ['距离范围 0.01–100 米。前跳和前扑距离不能小于普通动作距离。','距離範圍 0.01–100 公尺。前跳和前撲距離不能小於一般動作距離。','Use 0.01–100 m. Jump and pounce need at least the same distance as other actions.'],
- clearanceOff: ['手势测距已关闭。即使距离很近或无测距也可能执行动作，请先清场。','手勢測距已關閉。即使距離很近或無測距也可能執行動作，請先清場。','Distance checks are off. Gestures can trigger actions even at close range or without range data. Clear the area first.'],
+ badRange: ['前跳和前扑距离至少为 1.50 米，且不能小于普通动作距离。','前跳和前撲距離至少為 1.50 公尺，且不能小於一般動作距離。','Use at least 1.50 m for jump and pounce and no less than the distance for other actions.'],
+ clearanceOff: ['普通动作测距已关闭。','一般動作測距已關閉。','Distance checks for other actions are off.'],
  clearanceText: [
-  '手势测距已开启。普通动作需超过 {m} 米，前跳和前扑需超过 {f} 米。近处仍可抬头和招手，请避开前腿。',
-  '手勢測距已開啟。一般動作需超過 {m} 公尺，前跳和前撲需超過 {f} 公尺。近處仍可抬頭和揮手，請避開前腿。',
-  'Distance checks are on. Allow over {m} m for other actions and over {f} m for jump and pounce. Go2 can still look up and wave at close range. Stay clear of the front legs.'
+  '普通动作需超过 {m} 米。近处仍可抬头和招手，请避开前腿。',
+  '一般動作需超過 {m} 公尺。近處仍可抬頭和揮手，請避開前腿。',
+  'Other actions require over {m} m. Go2 can still look up and wave at close range. Stay clear of the front legs.'
  ],
  finish: ['结束互动','結束互動','Ending the interaction'],
  finishText: [
@@ -173,7 +173,13 @@ const labels = {
  pounce: ['前扑','前撲','Pounce'],
  thumbsDown: ['双手分开，拇指朝下','雙手分開，拇指朝下','Hold two thumbs down, hands apart'],
  forwardOff: ['前跳和前扑仅预览，不执行。','前跳和前撲僅預覽，不執行。','Jump and pounce are preview only.'],
- forwardOn: ['前跳和前扑已开启。仅限成人清场后在画面侧边演示，手势保持 1.2 秒。','前跳和前撲已開啟。僅限成人清場後在畫面側邊示範，手勢保持 1.2 秒。','Jump and pounce enabled. Adults only. Clear the area, stand to one side and hold for 1.2 seconds.'],
+ forwardLocked: ['前跳和前扑已锁定','前跳和前撲已鎖定','Jump and pounce locked'],
+ forwardUnlocked: ['前跳和前扑已解锁一次','前跳和前撲已解鎖一次','Jump and pounce unlocked for one action'],
+ forwardOn: [
+  '长按 L2 一秒切换锁定。听到解锁提示后松开，双拇指朝上前跳，朝下前扑，保持 0.4 秒。前方须超过 {f} 米，动作发出后自动锁定。请先清空落点。',
+  '長按 L2 一秒切換鎖定。聽到解鎖提示後放開，雙拇指朝上前跳，朝下前撲，保持 0.4 秒。前方須超過 {f} 公尺，送出動作後自動鎖定。請先清空落點。',
+  'Hold L2 for 1 second to unlock or lock. Release it after the prompt. Hold both thumbs up to jump or down to pounce for 0.4 seconds. Allow over {f} m ahead and clear the landing area. One action locks both again.'
+ ],
  openPalm: ['单手张开，掌心向前','單手張開，掌心向前','Show one open palm'],
  hello: ['打招呼','打招呼','Say hello'],
  makeHeart: ['双手拇指和食指围成心形','雙手拇指和食指圍成心形','Make a heart with your thumbs and index fingers'],
@@ -181,7 +187,12 @@ const labels = {
  pointUp: ['双手食指同时向上','雙手食指同時向上','Point both index fingers up'],
  dance1: ['舞蹈一','舞蹈一','Dance 1'],
  dance2: ['舞蹈二','舞蹈二','Dance 2'],
- danceOn: ['单按 R1 停舞并停止音乐，保持手势互动。松开按键，放下手。长按 L1 一秒退出互动。','單按 R1 停舞並停止音樂，保持手勢互動。放開按鍵，放下手。長按 L1 一秒退出互動。','Tap R1 to stop dancing and music. Gesture mode stays on. Release R1 and lower your hands. Hold L1 for one second to exit.'],
+ danceOn: ['舞蹈已开启。','舞蹈已開啟。','Dancing enabled.'],
+ cancelAction: [
+  '单按 R1 取消当前动作和动作录音，保留手势互动。松开按键，放下手，等 Go2 站稳。R1 无法保证已起跳的动作立即停止。',
+  '單按 R1 取消目前動作和動作錄音，保留手勢互動。放開按鍵，放下手，等 Go2 站穩。R1 無法保證已起跳的動作立即停止。',
+  'Tap R1 to cancel the current action and its audio. Gesture mode stays on. Release R1, lower your hands and wait for Go2 to stand still. R1 cannot guarantee an immediate stop once Go2 is airborne.'
+ ],
  danceOff: ['当前程序未启用舞蹈。','目前程式未啟用舞蹈。','Dancing is off in this session.'],
  driving: ['用手柄驾驶','用手把駕駛','Drive with the controller'],
  drivingText: [
@@ -250,12 +261,16 @@ const messages = {
  '按键已变化，请重新回中':['按鍵已變更，請讓搖桿回到中央','Button input changed. Center both sticks again.'],
  '等待接管后的手柄数据':['等待接管後的手把資料','Waiting for controller data after takeover'],
  'SDK 速度模式':['SDK 速度模式','SDK speed mode'],
- '等待舞蹈完成，单按 R1 停舞并停止音乐':['等待舞蹈完成，單按 R1 停舞並停止音樂','Dancing. Tap R1 to stop the dance and music.'],
- '停舞未确认，请检查真机并长按 L1 退出':['停舞未確認，請檢查機器人並長按 L1 退出','Stop unconfirmed. Check Go2 and hold L1 to exit.'],
- '已请求停舞，等待站稳并松开按键':['已要求停舞，等待站穩並放開按鍵','Stop requested. Release the button and wait for Go2 to stand still.'],
- '停舞后请放下手':['停舞後請放下手','Lower your hands after the dance.'],
+ '等待动作完成，单按 R1 取消':['等待動作完成，單按 R1 取消','Action in progress. Tap R1 to cancel.'],
+ '停止动作未确认，请检查真机并长按 L1 退出':['停止動作未確認，請檢查機器人並長按 L1 退出','Stop unconfirmed. Check Go2 and hold L1 to exit.'],
+ '已请求停止动作，等待站稳并松开按键':['已要求停止動作，等待站穩並放開按鍵','Stop requested. Release the button and wait for Go2 to stand still.'],
+ '已取消自动起身，长按 L1 交还手柄':['已取消自動起身，長按 L1 交還手把','Auto stand cancelled. Hold L1 to return control to the controller.'],
+ '动作取消后请放下手':['動作取消後請放下手','Lower your hands after cancelling.'],
  '等待手势恢复':['等待手勢恢復','Waiting for the gesture to return'],
- '已停止舞蹈，等待手势':['已停止舞蹈，等待手勢','Dance stopped. Waiting for a gesture.'],
+ '已取消动作，等待手势':['已取消動作，等待手勢','Action cancelled. Waiting for a gesture.'],
+ '前跳和前扑已锁定，长按 L2 一秒解锁':['前跳和前撲已鎖定，長按 L2 一秒解鎖','Jump and pounce locked. Hold L2 for 1 second to unlock.'],
+ '前跳和前扑已解锁，松开 L2 后做手势':['前跳和前撲已解鎖，放開 L2 後做手勢','Unlocked. Release L2 before making a gesture.'],
+ '长按 L2 一秒重新锁定':['長按 L2 一秒重新鎖定','Hold L2 for 1 second to lock again.'],
  '回正并确认姿态':['回正並確認姿態','Leveling and checking posture'],
  '等待动作完成':['等待動作完成','Waiting for the action to finish'],
  '继续按住 L1 退出互动':['繼續按住 L1 退出互動','Keep holding L1 to exit'],
@@ -276,10 +291,7 @@ const messages = {
  '多人同时做手势，请一次一人':['多人同時做手勢，請一次一人','Multiple people gesturing. Please take turns.'],
  '已识别舞蹈手势，舞蹈未启用':['已辨識舞蹈手勢，舞蹈未啟用','Dance gesture detected. Dancing is off.'],
  '已识别前跳或前扑，仅预览':['已辨識前跳或前撲，僅預覽','Jump or pounce detected. Preview only.'],
- '前向动作未执行，无法确认单人站位':['前向動作未執行，無法確認單人站位','Jump or pounce blocked. Cannot verify one person’s position.'],
- '前向动作未执行，前方有人':['前向動作未執行，前方有人','Jump or pounce blocked. Person in the path.'],
  '前向动作未执行，前方距离不足或未知':['前向動作未執行，前方距離不足或未知','Jump or pounce blocked. Front clearance is insufficient or unknown.'],
- '前向动作未执行，机身尚未站稳或回正':['前向動作未執行，機身尚未站穩或回正','Jump or pounce blocked. Go2 is moving or tilted.'],
  '等待站稳，长按 L1 退出互动':['等待站穩，長按 L1 退出互動','Waiting for Go2 to stand steady. Hold L1 to exit.'],
  '坐姿保持，松拳 5 秒后起身':['坐姿保持，鬆拳 5 秒後起身','Seated. Release your fist for 5 seconds to stand up.'],
  '松拳计时中，重新握拳可取消起身':['鬆拳計時中，重新握拳可取消起身','Standing up soon. Make a fist again to cancel.'],

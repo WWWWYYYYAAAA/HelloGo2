@@ -36,7 +36,7 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(gesture_request(valid).distance, .8)
         for change in (dict(gesture_clearance=1), dict(allow_forward="false"), dict(distance=0),
                        dict(distance=nan), dict(distance=True), dict(distance=5.), dict(motion="Dance1"),
-                       dict(forward_distance=float("inf")), dict(forward_distance=-2)):
+                       dict(forward_distance=float("inf")), dict(forward_distance=1.49), dict(forward_distance=-2)):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 gesture_request(dict(valid, **change))
         for bad in (None, [], {}, dict(distance=.2)):
