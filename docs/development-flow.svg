@@ -114,22 +114,20 @@
   <g id="go2-greeting" transform="translate(1688 810)" stroke="#263B40" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
     <path d="M-74 74H95" stroke="#CCD7D6"/>
     <defs>
-      <g id="knee-pivot">
-        <circle r="11" stroke-width="4"/>
-        <circle r="4.5" fill="none" stroke-width="3"/>
-      </g>
+      <!-- Local origin is the knee. The thigh narrows to a small flush pin. -->
+      <circle id="knee-pivot" r="2.5" stroke="none"/>
       <g id="ball-foot">
         <circle r="10" stroke-width="3"/>
         <path d="M-5-2Q-4-5-1-5.5" stroke="#fff" stroke-opacity=".6" fill="none" stroke-width="2.3"/>
       </g>
     </defs>
     <!-- Equal links measured between joint centres. The far foreleg waves. -->
-    <g stroke="#607879" fill="#B7C9CA">
+    <g stroke="#607879" fill="#839A9C" stroke-width="4">
       <path d="M-59.5 18.5-106-2M68.75 17.75 27 62.5" stroke-width="12"/>
-      <path d="M-39-28-59.5 18.5M24-24 68.75 17.75" stroke-width="24"/>
-      <path d="M-39-28-59.5 18.5M24-24 68.75 17.75" stroke="#839A9C" stroke-width="16"/>
-      <use xlink:href="#knee-pivot" x="-59.5" y="18.5"/>
-      <use xlink:href="#knee-pivot" x="68.75" y="17.75"/>
+      <path transform="translate(-59.5 18.5) rotate(113.79)" d="M-51-10H-32C-18-10-12-5 0-5A5 5 0 0 1 0 5C-12 5-18 10-32 10H-51Z"/>
+      <path transform="translate(68.75 17.75) rotate(43.01)" d="M-61-10H-36C-20-10-12-5 0-5A5 5 0 0 1 0 5C-12 5-20 10-36 10H-61Z"/>
+      <use xlink:href="#knee-pivot" x="-59.5" y="18.5" fill="#435E63"/>
+      <use xlink:href="#knee-pivot" x="68.75" y="17.75" fill="#435E63"/>
     </g>
     <use xlink:href="#ball-foot" x="27" y="62.5" fill="#82999A" stroke="#607879"/>
     <use xlink:href="#ball-foot" x="-106" y="-2" fill="#354F58"/>
@@ -143,11 +141,13 @@
     <g fill="none">
       <path d="M10.25 19.25-43 62.5M108.25 17.25 64 62.5" stroke-width="12"/>
       <path d="M10.25 19.25-43 62.5M108.25 17.25 64 62.5" stroke="#E2EDED" stroke-width="5"/>
-      <path d="M-33-34 10.25 19.25M63-27 108.25 17.25" stroke-width="24"/>
-      <path d="M-33-34 10.25 19.25M63-27 108.25 17.25" stroke="#E2EDED" stroke-width="16"/>
     </g>
-    <use xlink:href="#knee-pivot" x="10.25" y="19.25" fill="#fff"/>
-    <use xlink:href="#knee-pivot" x="108.25" y="17.25" fill="#fff"/>
+    <g fill="#E2EDED" stroke-width="4">
+      <path transform="translate(10.25 19.25) rotate(50.92)" d="M-69-10H-40C-22-10-12-5 0-5A5 5 0 0 1 0 5C-12 5-22 10-40 10H-69Z"/>
+      <path transform="translate(108.25 17.25) rotate(44.36)" d="M-63-10H-38C-21-10-12-5 0-5A5 5 0 0 1 0 5C-12 5-21 10-38 10H-63Z"/>
+    </g>
+    <use xlink:href="#knee-pivot" x="10.25" y="19.25" fill="#263B40"/>
+    <use xlink:href="#knee-pivot" x="108.25" y="17.25" fill="#263B40"/>
     <ellipse cx="-33" cy="-34" rx="16" ry="15" fill="#fff"/>
     <ellipse cx="63" cy="-27" rx="16" ry="15" fill="#fff"/>
     <path d="M-38-40a8 8 0 0 1 11 1M58-33a8 8 0 0 1 11 1" stroke="#007D71" stroke-width="3.5" fill="none"/>
