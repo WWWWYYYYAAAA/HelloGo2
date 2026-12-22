@@ -18,6 +18,50 @@ def hand(x):
 
 
 class HandTests(unittest.TestCase):
+    def test_each_person_has_separate_hands_and_multi_person_conflict(self):
+        import numpy as np
+
+        detector = Detector.__new__(Detector)
+        detector.people = Mock(return_value=[(0, 0, 180, 200, .95), (220, 0, 180, 200, .91)])
+        detector.mp = Mock()
+        detector.hands = Mock()
+        frame = np.zeros((200, 400, 3), dtype=np.uint8)
+
+        def result(*names):
+            return SimpleNamespace(hand_landmarks=[hand(x) for x in (.2, .8)[:len(names)]],
+                                   gestures=[[SimpleNamespace(score=.9, category_name=n)] for n in names])
+
+        for left, right, names, chosen in [
+                ((), ("Victory",), ("", "victory"), "victory"),
+                (("Open_Palm",), ("Open_Palm",), ("palm", "palm"), ""),
+                (("Open_Palm",), ("Victory",), ("palm", "victory"), ""),
+                (("Closed_Fist", "Closed_Fist"), ("Open_Palm", "Open_Palm"),
+                 ("two_fists", "two_palms"), ""),
+                (("Pointing_Up",), ("Pointing_Up",), ("", ""), "")]:
+            with self.subTest(names=names):
+                detector.hands.recognize.side_effect = [result(*left), result(*right)]
+                scene = detector.detect(frame, time.monotonic())
+                self.assertEqual(scene.person_gestures, names)
+                self.assertEqual(scene.gesture, chosen)
+                self.assertEqual(scene.gesture_conflict, all(names))
+                self.assertEqual(len(scene.hand_landmarks), len(left) + len(right))
+                self.assertAlmostEqual(scene.hand_landmarks[len(left)][0][0], .64)
+                camera = telemetry(Inputs(scene=replace(scene, jpeg=b"frame")), "", "", "")["camera"]
+                self.assertEqual(camera["person_gestures"], names)
+                self.assertEqual(camera["gesture_conflict"], all(names))
+
+    def test_distant_participant_is_visible_but_cannot_command(self):
+        import numpy as np
+
+        detector = Detector.__new__(Detector)
+        detector.hands = Mock()
+        detector.people = Mock(return_value=[(0, 0, 180, 200, .95), (300, 0, 80, 90, .91)])
+        detector._recognize = Mock(side_effect=[("", ()), ("fist", ())])
+        scene = detector.detect(np.zeros((200, 400, 3), dtype=np.uint8), time.monotonic())
+        self.assertTrue(scene.person)
+        self.assertEqual(scene.person_gestures, ("", "fist"))
+        self.assertEqual(scene.gesture, "")
+
     def test_gestures(self):
         for labels, gesture in [
                 (["Open_Palm"], "palm"), (["Closed_Fist"], "fist"), (["Victory"], "victory"),
@@ -79,6 +123,48 @@ class GestureControlTests(unittest.TestCase):
         scene = Scene(t, True, gesture, ((x, .15, .32, .7, .95),))
         data = Inputs(Pad(t, keys, lx=lx), distance, t, 0, t, scene, attitude=(0., pitch))
         self.ctrl.tick(t, data)
+
+    def group(self, i, left, right):
+        self.now = t = i / 10
+        pairs = [((.01, .1, .4, .8, .95), left), ((.55, .1, .4, .8, .91), right)]
+        if i % 2:
+            pairs.reverse()  # YOLO 的检测顺序不代表人的身份
+        boxes, names = zip(*pairs)
+        gesture = "" if left and right else left or right
+        scene = Scene(t, True, gesture, boxes, person_gestures=names)
+        self.ctrl.tick(t, Inputs(Pad(t, 0), 4., t, 0, t, scene, attitude=(0., 0.)))
+
+    def test_multi_person_wait_then_respond_to_one_stable_gesture(self):
+        self.arm()
+        for i in range(12, 25):
+            self.group(i, "heart", "heart" if i < 20 else "palm")
+        self.assertIn("多人", self.ctrl.status)
+        for i in range(25, 28):
+            self.group(i, "heart", "")
+        for i in range(28, 31):
+            self.group(i, "", "heart")
+        self.sport.Heart.assert_not_called()
+        self.sport.Hello.assert_not_called()
+        for i in range(31, 40):
+            self.group(i, "", "heart")
+        self.sport.Heart.assert_called_once_with()
+        self.assertTrue(self.ctrl.interacting)
+
+    def test_conflict_cancels_pending_gesture_during_leveling(self):
+        self.arm()
+        self.ctrl.pending_gesture = ("heart", 1.1)
+        self.group(12, "heart", "victory")
+        self.assertIsNone(self.ctrl.pending_gesture)
+        self.sport.Heart.assert_not_called()
+        for i in range(13, 22):
+            self.group(i, "", "victory")
+        self.sport.Dance1.assert_called_once_with()
+
+    def test_multiple_people_still_block_forward_actions(self):
+        self.arm()
+        for i in range(12, 36):
+            self.group(i, "thumbs_up", "")
+        self.sport.FrontJump.assert_not_called()
 
     def test_nine_actions(self):
         methods = dict(two_palms="Stretch", palm="Hello", heart="Heart", two_fists="Scrape",

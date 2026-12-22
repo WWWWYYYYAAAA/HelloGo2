@@ -15,8 +15,8 @@ CENTER_SECONDS = 0.5
 CLEAR_SECONDS = 1.0
 LOOK_RELEASE_SECONDS = 2.0
 POSE = 1091
-# 仅在本次 Sit 请求后等待这些反馈消退，不据此认定已经坐稳或站起。
-SIT_FEEDBACK = (1006, 1007, 2005)
+# 本机在不同手势动作中都上报过这两个值。仅等待反馈消退，不据此认定动作成功。
+ACTION_FEEDBACK = (1006, 2005)
 DEAD_ZONE = 0.15
 MIN_CLEARANCE = 0.40  # m
 MAX_SPEED = 0.25  # m/s
@@ -246,6 +246,7 @@ class Controller:
         self.pending_gesture = None
         self.gesture = ""
         self.gesture_since = None
+        self.gesture_box = None
         self.responded = False
 
     def _cancel(self, reason):
@@ -355,7 +356,8 @@ class Controller:
         if inputs.sport_stamp - self.settled_since < CENTER_SECONDS:
             return
         if (not inputs.scene or inputs.scene.held or not 0 <= now - inputs.scene.stamp <= .75
-                or inputs.scene.stamp <= self.stopped_at or inputs.scene.gesture):
+                or inputs.scene.stamp <= self.stopped_at or inputs.scene.gesture
+                or inputs.scene.gesture_conflict):
             self.status = "停舞后请放下手"
             return
         self.action = ""
@@ -389,7 +391,7 @@ class Controller:
                 or scene.stamp <= self.settled_since):
             self.status = "等待实时画面"
             return
-        if scene.gesture:
+        if scene.gesture or scene.gesture_conflict:
             self.status = "请放下手后重试"
             return
         self.action = ""
@@ -404,9 +406,10 @@ class Controller:
         dt = 0 if self.last_tick is None else now - self.last_tick
         self.last_tick = now
         pending = self.session.action_pending()
-        busy = (pending or self.dance_stopping or now < self.lock_until
-                or (self.session.active and self.action == "Hello" and inputs.error == 1006))
         sitting = self.action == "Sit" and self.session.active
+        feedback = self.session.active and bool(self.action) and inputs.error in ACTION_FEEDBACK
+        busy = (pending or self.dance_stopping or now < self.lock_until
+                or (feedback and not sitting))
         if not busy and not sitting:
             self.action = ""
         expected = None
@@ -416,9 +419,7 @@ class Controller:
             if inputs.error == POSE and (self.session.pose_started is not None
                                          or now < self.session.pose_until):
                 expected = POSE
-            elif busy and self.action == "Hello":
-                expected = 1006
-            elif sitting and inputs.error in SIT_FEEDBACK:
+            elif feedback or (sitting and inputs.error == 1007):
                 expected = inputs.error
             elif self.session.moving:
                 expected = 1005
@@ -746,11 +747,27 @@ class Controller:
         else:
             self.status = "正在抬头"
 
+    def _changed_person(self, scene):
+        # YOLO 框的顺序可能每帧变化。按水平位置区分相邻的人，允许抬头造成的上下偏移。
+        prev, curr = self.gesture_box, scene.gesture_box
+        if not prev or not curr:
+            return False
+        return abs((prev[0] + prev[2]/2) - (curr[0] + curr[2]/2)) > min(prev[2], curr[2])/2
+
+    def _wait_for_one_person(self):
+        self.pending_gesture = None
+        self.gesture = ""
+        self.gesture_since = None
+        self.status = "多人同时做手势，请一次一人"
+
     def _interact(self, inputs, now):
         scene = inputs.scene
         self.session.move(ZERO)
         self.status = "行人靠近，等待手势"
         self.last_seen = now
+        if scene.gesture_conflict:
+            self._wait_for_one_person()
+            return
         if self.look and not self.responded:
             self._look(inputs, now)
             if self.session.pose_started is not None and not self.session.tilted:
@@ -760,9 +777,10 @@ class Controller:
             self.gesture = ""
             self.gesture_since = None
             return
-        if scene.gesture != self.gesture:
+        if scene.gesture != self.gesture or self._changed_person(scene):
             self.gesture = scene.gesture
             self.gesture_since = scene.stamp
+            self.gesture_box = scene.gesture_box
         if not self.gesture:
             self.responded = False
             return
@@ -793,6 +811,9 @@ class Controller:
     def _confirm_gesture(self, inputs, now):
         gesture, since = self.pending_gesture
         scene = inputs.scene
+        if scene.gesture_conflict:
+            self._wait_for_one_person()
+            return
         if now - since >= 1.5:
             self.pending_gesture = None
             self.responded = True
@@ -811,6 +832,7 @@ class Controller:
             return
         # 标志在抬头时已确认。回正改变取景，不要求再识别一次同一手势。
         if (not (scene.person or scene.boxes) or scene.gesture not in ("", gesture)
+                or self._changed_person(scene) or (len(scene.boxes) > 1 and not scene.gesture)
                 or (self.blocked and gesture != "palm")):
             self.gesture = ""
             self.gesture_since = None

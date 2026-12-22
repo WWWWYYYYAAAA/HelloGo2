@@ -21,6 +21,17 @@ class Scene:
     has_gestures: bool = True
     held: bool = False
     hand_landmarks: tuple = ()  # 每只手 21 个点，坐标相对于完整相机画面
+    person_gestures: tuple = ()  # 与 boxes 一一对应。gesture 仅表示可供控制器使用的唯一手势。
+
+    @property
+    def gesture_conflict(self):
+        return sum(bool(name) for name in self.person_gestures) > 1
+
+    @property
+    def gesture_box(self):
+        if self.gesture and self.person_gestures:
+            return self.boxes[self.person_gestures.index(self.gesture)]
+        return None
 
 
 def classify(hands, labels):
@@ -102,8 +113,6 @@ class Detector:
         return [(*boxes[i], scores[i]) for i in np.asarray(keep).flatten()]
 
     def detect(self, frame, stamp):
-        import cv2
-
         height, width = frame.shape[:2]
         started = time.perf_counter()
         people = self.people(frame)
@@ -111,18 +120,34 @@ class Detector:
         boxes = tuple((x / width, y / height, w / width, h / height, score)
                       for x, y, w, h, score in people)
         # 抬头会改变取景，已靠近的人无需在每一帧都越过初始门槛。
-        # 仍须本帧检测到人。画面中出现多人时保留严格的单人手势规则。
-        near = [b for b in people if b[2] > 0.30 * width and b[3] > 0.50 * height]
+        near = {i for i, b in enumerate(boxes) if b[2] > .30 and b[3] > .50}
         if not near and len(people) == 1 and 0 <= stamp - self.last_near < 3:
             if boxes[0][2] > 0.20 and boxes[0][3] > 0.40:
-                near = people
+                near = {0}
         if near:
             self.last_near = stamp
         scene = Scene(stamp, bool(near), boxes=boxes, inference_ms=inference_ms,
                       has_gestures=self.hands is not None)
-        if self.hands is None or len(near) != 1:
+        if self.hands is None or not people:
             return scene
-        x, y, w, h, _ = near[0]
+        # 每个框独立识别至多两只手，不把不同人的手拼成双手指令。
+        gestures, landmarks = [], []
+        for box in people:
+            name, hands = self._recognize(frame, box)
+            gestures.append(name)
+            landmarks.extend(hands)
+        participants = [i for i, name in enumerate(gestures) if name]
+        gesture = ""
+        if len(participants) == 1 and participants[0] in near:
+            gesture = gestures[participants[0]]
+        return replace(scene, gesture=gesture, person_gestures=tuple(gestures),
+                       hand_landmarks=tuple(landmarks))
+
+    def _recognize(self, frame, box):
+        import cv2
+
+        height, width = frame.shape[:2]
+        x, y, w, h, _ = box
         rgb = cv2.cvtColor(frame[y:y+h, x:x+w], cv2.COLOR_BGR2RGB)
         image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=rgb)
         result = self.hands.recognize(image)
@@ -136,7 +161,7 @@ class Detector:
         )
         # 一只手的数据损坏时，不能把双手指令误判为单手指令。
         gesture = classify(result.hand_landmarks, labels) if len(landmarks) == len(result.hand_landmarks) else ""
-        return replace(scene, gesture=gesture, hand_landmarks=landmarks)
+        return gesture, landmarks
 
 
 def decode(data):

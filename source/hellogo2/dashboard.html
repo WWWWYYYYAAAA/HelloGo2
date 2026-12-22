@@ -47,6 +47,8 @@ article{background:white;border-radius:24px;padding:23px 24px;box-shadow:0 3px 1
 .box{position:absolute;border:2.5px solid #0084ff;border-radius:6px;box-shadow:0 0 0 1px #fff5}
 .box.right span{left:auto;right:-2px;border-radius:0 5px 0 6px}
 .box span{position:absolute;z-index:1;left:-2px;top:-2px;background:#007aff;padding:3px 8px;border-radius:5px 0 6px;color:#fff;font-size:12px;white-space:nowrap;font-weight:600}
+.box span b{display:block;font-weight:600}
+#picture.room-above .box span{top:auto;bottom:100%;border-radius:5px 5px 0 0}
 #fps,#expand{position:absolute;border:none;border-radius:10px;background:#1118;backdrop-filter:blur(10px);color:#fff;bottom:14px}
 #fps{left:14px;padding:6px 10px;font-size:12px;font-weight:500}
 #expand{cursor:pointer;right:14px;padding:8px;display:grid;place-items:center}
@@ -458,6 +460,7 @@ function setLanguage(language){
  $('skeletonToggle').title=t('handOverlay');
  $('skeletonToggle').setAttribute('aria-label','MediaPipe · '+t('handOverlay'));
  $('speakerOutput').setAttribute('aria-label',t('speakerOutput'));
+ for(const badge of document.querySelectorAll('.box [data-hand]'))badge.textContent=t(badge.dataset.hand);
  tickClock();
  if(latest)update(latest);
 }
@@ -511,6 +514,7 @@ function fit(){
  if(!img.naturalWidth)return;
  const scale=Math.min(screen.clientWidth/img.naturalWidth,screen.clientHeight/img.naturalHeight);
  Object.assign($('picture').style,{width:img.naturalWidth*scale+'px',height:img.naturalHeight*scale+'px'});
+ $('picture').classList.toggle('room-above',(screen.clientHeight-img.naturalHeight*scale)/2>=46);
 }
 new ResizeObserver(fit).observe($('screen'));
 $('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('screen').requestFullscreen();
@@ -527,7 +531,9 @@ function camera(c){
  put('people',detected ? c.boxes.length+(localeIndex===2?'':' 人'):null);
  put('near',detected ? (t(c.near?'near':'clear')):null);
  $('near').style.color=c?.near?'#c96100':'';
- put('gesture',!c?null:vision?Math.round(c.inference_ms)+' ms':c.has_gestures===false?t('unavailable'):t(c.gesture||'none'));
+ const shown=c?.person_gestures?.find(Boolean);
+ put('gesture',!c?null:vision?Math.round(c.inference_ms)+' ms':c.has_gestures===false?t('unavailable'):
+     c.gesture_conflict?t('oneAtATime'):t(c.gesture||shown||'none'));
  const action=c?.has_gestures && !c.held && gestureNames[c.gesture];
  $('gestureAction').hidden=!action;
  if(action)put('gestureAction','→ '+t(action));
@@ -541,11 +547,18 @@ function camera(c){
   fit();
   if(!latest.camera?.held && c.has_gestures)drawHands(c.hand_landmarks||[]);
   $('boxes').replaceChildren();
-  for(const [x,y,w,h,p] of c.boxes){
+  for(const [i,[x,y,w,h,p]] of c.boxes.entries()){
    const box=document.createElement('div'), label=document.createElement('span');
    box.className=x>.5?'box right':'box';
    Object.assign(box.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'});
    label.textContent=(c.box_label||'person')+' '+Math.round(p*100)+'%';
+   const name=c.person_gestures?.[i];
+   if(name && c.boxes.length>1){
+    const badge=document.createElement('b');
+    badge.dataset.hand=name;
+    badge.textContent=t(name);
+    label.append(badge);
+   }
    box.append(label);$('boxes').append(box);
   }
  };

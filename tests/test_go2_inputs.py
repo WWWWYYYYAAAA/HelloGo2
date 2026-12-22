@@ -6,7 +6,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-from source.hellogo2.control import Controller, GestureSettings, L1, R2, ZERO
+from source.hellogo2.control import ACTIONS, Controller, GestureSettings, L1, R2, ZERO
 from source.hellogo2.dashboard import telemetry
 from source.hellogo2.robot import Sensors, SportSession
 from source.hellogo2.vision import Scene
@@ -162,6 +162,65 @@ class Go2Inputs(unittest.TestCase):
         self.assertTrue(self.ctrl.interacting)
         self.frame(code=1001)
         self.assertFalse(self.ctrl.interacting)
+
+    def test_heart_after_pose_survives_feedback_then_accepts_a_new_gesture(self):
+        self.pose_without_range()
+        for _ in range(12):
+            self.frame(code=1091, gesture="heart", pitch=-.09)
+            if self.ctrl.pending_gesture:
+                break
+        self.assertEqual(self.ctrl.status, "回正并确认姿态")
+        self.sport.reset_mock()
+        self.frame(gesture="heart")
+        self.assertEqual(self.ctrl.status, "Love")
+        self.frame(code=1006)
+        for _ in range(210):  # 反馈持续时间超过 Love 的 9 秒冷却
+            self.frame(code=2005, gesture="heart")
+        self.assertTrue(self.ctrl.interacting and self.session.active)
+        self.assertEqual(self.sport.method_calls, [call.Heart()])
+        for _ in range(15):
+            self.frame(gesture="heart")
+        self.assertEqual(self.sport.method_calls, [call.Heart()])
+        self.ctrl.look = False
+        self.frame(person=True)
+        for _ in range(12):
+            self.frame(gesture="palm")
+        self.assertEqual(self.sport.method_calls, [call.Heart(), call.Hello()])
+
+    def test_all_gestures_wait_for_motion_feedback_and_allow_l1_exit(self):
+        for gesture, (action, _) in ACTIONS.items():
+            with self.subTest(gesture=gesture):
+                self.ctrl = Controller(self.session, [(ZERO, 1)], dance=True)
+                self.frame()
+                self.enter()
+                method = "Heart" if action == "Love" else action
+                getattr(self.sport, method).return_value = 0
+                self.sport.reset_mock()
+                for _ in range(30):
+                    self.frame(gesture=gesture, boxes=((.01, .15, .32, .7, .95),))
+                    if self.ctrl.action:
+                        break
+                self.assertEqual(self.ctrl.action, action)
+                for code in (1006, 2005, 1006, 2005):
+                    self.frame(code=code)
+                self.assertTrue(self.ctrl.interacting)
+                self.assertEqual(self.sport.method_calls, [getattr(call, method)()])
+                for _ in range(23):
+                    self.frame(L1, code=2005)
+                self.assertFalse(self.session.active)
+                self.sport.SwitchJoystick.assert_called_once_with(True)
+
+    def test_heart_feedback_does_not_hide_other_errors_or_allow_idle_takeover(self):
+        self.enter()
+        for _ in range(12):
+            self.frame(gesture="heart")
+        self.frame(code=1006)
+        self.frame(code=2005)
+        self.assertTrue(self.ctrl.interacting)
+        self.frame(code=1001)
+        self.assertFalse(self.session.active)
+        self.frame(code=2005)
+        self.assertFalse(self.ctrl.ready)
 
     def start_sit(self):
         self.sport.Sit.return_value = 0

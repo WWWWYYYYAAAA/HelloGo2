@@ -60,6 +60,8 @@ def telemetry(inputs, status, command, interface, after="", expected=None):
     if scene and scene.jpeg and (scene.held or now - scene.stamp <= 0.75):
         camera = dict(stamp=str(scene.stamp), fps=number(scene.fps), boxes=scene.boxes,
                       box_label="person" if scene.boxes else None,
+                      person_gestures=scene.person_gestures if not scene.held else (),
+                      gesture_conflict=scene.gesture_conflict and not scene.held,
                       held=scene.held,
                       inference_ms=number(scene.inference_ms),
                       has_yolo=scene.has_yolo, has_gestures=scene.has_gestures,

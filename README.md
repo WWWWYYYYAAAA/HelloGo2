@@ -32,7 +32,7 @@ Replace `eth0` with the network interface connected to Go2. Run one script at a 
 
 *The dashboard recognized a hand heart in an AI-generated image. Device readings and frame rate are simulated.*
 
-Open the [dashboard](http://127.0.0.1:8080/) and face the camera alone. Hold one gesture for a moment, then lower your hands. YOLO draws the person box. **MediaPipe** toggles the hand skeletons. The [interaction guide](http://127.0.0.1:8080/guide) shows all nine gestures. The dashboard opens in English and also supports Simplified and Traditional Chinese.
+Open the [dashboard](http://127.0.0.1:8080/). Each person gets a separate box. Take turns gesturing inside your box. If two people gesture at once, Go2 waits until only one is gesturing. **MediaPipe** toggles the hand skeletons. The [interaction guide](http://127.0.0.1:8080/guide) shows all nine gestures. The dashboard opens in English and also supports Simplified and Traditional Chinese.
 
 `web_test.py` shows the camera, gestures, controller and robot state without sending motion commands. The controller stays active. **Speaker** uses the built-in speaker by default (0–10). Select the [external speaker](tools/README.md) (0–200%) there or start with `--speaker external`.
 
