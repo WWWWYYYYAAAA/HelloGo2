@@ -57,6 +57,7 @@ MediaPipe 优先逐人识别。没有人体框或框内没有检测到手时，�
 - **前跳和前扑共用一次解锁**。在手势模式下，确认前方及落点无人，摇杆回中，单独长按 L2 一秒。听到 “Jump and pounce unlocked” 后松开，再做双拇指手势 0.4 秒。再次长按 L2 一秒会播报 “Jump and pounce locked” 并重新锁定。按住不放不会连续切换。发出任一动作请求、按 R1 取消、交还手柄或更改手势设置后，解锁失效。前方测距必须新鲜有效且超过 1.50 米，不能仅凭测距判断落点是否安全。R1 无法保证已起跳的 Go2 立即停住。课堂建议加 `--no-forward --gesture-clearance`。
 - `python3 scripts/main.py eth0 --trajectory examples/step.csv` 会**反复**前进一秒并暂停两秒。CSV 依次为前进速度、左移速度、转向角速度和秒数。表头使用 `vx,vy,wz,time` 或 `vx,vy,wz,duration`。默认原地，参考 [stand.csv](../examples/stand.csv)。
 - `main.py` 默认在行人靠近时抬头，并允许手势触发舞蹈。确认固件支持并预留足够空间后再进入互动。加 `--no-look` 关闭抬头，加 `--no-dance` 关闭舞蹈，两项可组合。原项目的手势倒立未开放。
+- **舞曲先播放**。Dance1 等 3 秒，Dance2 等 1 秒再发动作。计时以播放请求确认为准，前奏期间单按 R1 会停止音乐并撤销尚未开始的动作。详见[机身喇叭和预存选项](../tools/README.md)。
 - 默认使用机身喇叭，动作录音从运行脚本的电脑的 `Audio/` 读取。使用 `--speaker external` 或网页下拉框可改用外置喇叭，录音改由音响服务读取。显式指定 `--audio 路径` 时改为播放本机 16 位 PCM 音效，文件名为 `Hello.wav`、`baby_gowl_heart.wav`、`dance_music_23sec.wav` 和 `dance2_35sec.wav`。使用运行脚本的电脑默认音频设备，需要 PortAudio（`sudo apt install libportaudio2`），不修改系统音量。
 
 ## 网页和数据

@@ -61,6 +61,8 @@ Go2’s built-in speaker integration was inspired by [unitree_webrtc_connect](ht
 
 In `main.py`, type a phrase in **Speaker → Text to speech** and click **Speak** or press Enter. The speaker announces “Gesture mode” or “Speed mode” when control changes.
 
+**Dance timing.** Music starts first. Go2 receives Dance1 after 3 seconds and Dance2 after 1 second. Tap R1 during the intro to cancel. The default speaker uses fast temporary transfers. [Optional audio preloading](tools/README.md) can cut music short on some firmware.
+
 **Sit and stand.** Raise one fist to sit. If the camera sees no fist for five seconds, HelloGo2 asks Go2 to stand up. Make a fist again during the countdown to restart the timer. Gesture mode stays on.
 
 In gesture mode, Go2 looks up when someone approaches and levels out after two seconds without a person or hands in view. Between actions, moving a stick immediately switches to speed mode. Center the sticks and keep Go2 still for half a second to resume. Tap **R1** to cancel any pending gesture, request a stop for the current action and stop its audio. Gesture mode stays on. Release it, lower your hands and wait for Go2 to stand still. This is not an emergency stop.

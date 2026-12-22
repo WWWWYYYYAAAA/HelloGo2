@@ -43,6 +43,30 @@ class OutputTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.output.select("unknown")
 
+    def test_action_preempts_web_test_and_reports_start_before_end(self):
+        speaking = threading.Event()
+        def play(topic, value, cancel, started=None):
+            if started is not None:
+                started.set_result(12.)
+            else:
+                speaking.set()
+            cancel.wait(2)
+
+        self.output.hub.play.side_effect = play
+        text = self.output.enqueue(speaker.SAY, "test", "builtin")
+        self.assertTrue(speaking.wait(1))
+        started = self.output.play_action("Dance1")
+        self.assertFalse(text.result(1))
+        self.assertEqual(started.result(1), 12.)
+        self.assertFalse(self.output.last_job.done())
+        self.output.stop_playback()
+        self.assertFalse(self.output.last_job.result(1))
+
+    def test_audio_failure_resolves_start_signal(self):
+        self.output.hub.play.side_effect = RuntimeError("busy")
+        with patch("builtins.print"):
+            self.assertIsNone(self.output.play_action("Dance2").result(1))
+
     def test_stop_dance_keeps_output_available(self):
         started = threading.Event()
 

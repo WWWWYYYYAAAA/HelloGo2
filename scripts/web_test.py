@@ -25,6 +25,8 @@ def main():
     add_speaker_option(parser)
     parser.add_argument("--models", type=Path, default=ROOT / "models")
     args = parser.parse_args()
+    if args.preload_audio and (not args.web or args.speaker_output != "builtin"):
+        parser.error("--preload-audio 需要开启网页并选择机身扬声器")
 
     from unitree_sdk2py.core.channel import ChannelFactoryInitialize
 
@@ -44,6 +46,9 @@ def main():
         if args.web:
             output = SpeakerOutput(speaker, args.speaker_output)
             stack.callback(output.close)
+            output.prepare(args.preload_audio, stop)
+            if stop.is_set():
+                return
             web = stack.enter_context(serve(args.host, args.port, args.interface,
                                             sensors.snapshot(None), "test", speaker=output))
         camera = stack.enter_context(Camera(args.models, web=args.web, preview=True))

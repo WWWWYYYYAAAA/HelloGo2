@@ -66,8 +66,9 @@ def voice_prompts(speaker, stack, *, clips=False):
     if not isinstance(speaker, SpeakerOutput):
         speaker = SpeakerOutput(speaker, "external")
         stack.callback(speaker.close)
-    topic = speaker.service.PLAY if clips else speaker.service.SAY
-    return lambda text: speaker.enqueue(topic, text)
+    if clips:
+        return speaker.play_action
+    return lambda text: speaker.enqueue(speaker.service.SAY, text)
 
 
 def run(args):
@@ -91,6 +92,10 @@ def run(args):
             output = SpeakerOutput(args.speaker, args.speaker_output)
             stack.callback(output.close)
             print("音响输出", args.speaker_output, flush=True)
+            if not args.audio:
+                output.prepare(args.preload_audio, stop)
+            if stop.is_set():
+                return
         web = None
         if args.web:
             program = "monitor" if args.monitor else "drive" if args.drive else "main"
@@ -115,7 +120,7 @@ def run(args):
             worker = None if args.drive else stack.enter_context(ThreadPoolExecutor(max_workers=1))
             session = SportSession(connect_sport(), audio=play, worker=worker, stop_audio=stop_audio,
                                    action_client=connect_sport(timeout=10.0) if worker else None)
-            controller = Controller(session, route, drive=args.drive, dance=args.dance,
+            controller = Controller(session, route, drive=args.drive, dance=args.dance, music=play,
                                     look=args.look, announce=announce, allow_forward=args.allow_forward,
                                     gesture_clearance=args.gesture_clearance)
             stack.callback(controller.close)
@@ -200,6 +205,8 @@ def start(*, monitor=False, drive=False, speaker=None, capture=None):
             group.add_argument("--" + name, dest=name, action="store_true", help=argparse.SUPPRESS)
         parser.add_argument("--audio", type=Path, help="仅动作录音改为从本机声卡播放")
     args = parser.parse_args()
+    if getattr(args, "preload_audio", False) and (args.audio or args.speaker_output != "builtin"):
+        parser.error("--preload-audio 仅适用于机身扬声器，不可同时使用 --audio 或 --speaker external")
     if args.vision and any(not (args.models / name).is_file()
                            for name in ("gesture_recognizer.task", "yolov8n.onnx")):
         parser.error("缺少视觉模型，请先运行 python3 scripts/download_models.py")

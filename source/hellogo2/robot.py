@@ -248,13 +248,13 @@ class SportSession:
             print(f"{self.action_name} 回执 {code}，不重复发送", flush=True)
         return False
 
-    def action(self, name):
+    def action(self, name, *, play_audio=True):
         if self.pending is not None:
             raise RuntimeError("已有动作等待回执")
         self.action_code = None
         # 手柄面板上的 Love 对应 SDK2 的 Heart，保留原录音名。
         method = "Heart" if name == "Love" else name
-        if self.audio and method in ("Hello", "Heart", "Dance1", "Dance2"):
+        if play_audio and self.audio and method in ("Hello", "Heart", "Dance1", "Dance2"):
             self.audio(method)
         if self.worker is None:
             self.call(method)

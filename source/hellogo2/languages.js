@@ -261,6 +261,8 @@ const messages = {
  '按键已变化，请重新回中':['按鍵已變更，請讓搖桿回到中央','Button input changed. Center both sticks again.'],
  '等待接管后的手柄数据':['等待接管後的手把資料','Waiting for controller data after takeover'],
  'SDK 速度模式':['SDK 速度模式','SDK speed mode'],
+ '等待舞曲开始，单按 R1 取消':['等待舞曲開始，單按 R1 取消','Waiting for music. Tap R1 to cancel.'],
+ '舞曲前奏，单按 R1 取消':['舞曲前奏，單按 R1 取消','Music intro. Tap R1 to cancel.'],
  '等待动作完成，单按 R1 取消':['等待動作完成，單按 R1 取消','Action in progress. Tap R1 to cancel.'],
  '停止动作未确认，请检查真机并长按 L1 退出':['停止動作未確認，請檢查機器人並長按 L1 退出','Stop unconfirmed. Check Go2 and hold L1 to exit.'],
  '已请求停止动作，等待站稳并松开按键':['已要求停止動作，等待站穩並放開按鍵','Stop requested. Release the button and wait for Go2 to stand still.'],

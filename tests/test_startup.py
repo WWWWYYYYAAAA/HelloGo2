@@ -48,6 +48,8 @@ class StartupTests(unittest.TestCase):
 
     def test_speaker_output(self):
         self.assertEqual(self.options().speaker_output, "builtin")
+        self.assertFalse(self.options().preload_audio)
+        self.assertTrue(self.options("--preload-audio").preload_audio)
         self.assertEqual(self.options("--speaker", "external", "--headless").speaker_output, "external")
 
     def test_independent_settings(self):
@@ -76,11 +78,12 @@ class StartupTests(unittest.TestCase):
                     with patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()), \
                             patch("unitree_sdk2py.core.channel.ChannelFactoryInitialize"), \
                             patch.object(web_test.DisplaySensors, "subscribe"), \
+                            patch.object(web_test.SpeakerOutput, "prepare"), \
                             patch.object(script, "Camera") as camera, \
                             patch.object(script, "serve") as serve, \
                             patch.object(script, "Event") as stop, \
                             patch.object(script.signal, "signal"):
-                        stop.return_value.is_set.return_value = True
+                        stop.return_value.is_set.side_effect = [False, True] if script is web_test and not flags else [True]
                         script.main()
                         self.assertEqual(serve.called, not flags)
                         if script is web_test and serve.called:

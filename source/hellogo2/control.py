@@ -11,7 +11,7 @@ R1 = 1 << 0
 L1 = 1 << 1
 R2 = 1 << 4
 L2 = 1 << 5
-DANCES = ("Dance1", "Dance2")
+DANCES = {"Dance1": 3.0, "Dance2": 1.0}  # 参考工程，音乐先于动作的秒数
 HOLD_SECONDS = 1.0
 CENTER_SECONDS = 0.5
 CLEAR_SECONDS = 1.0
@@ -191,13 +191,14 @@ class Inputs:
 class Controller:
     """每次 tick 只处理最新状态，SDK 调用交给 session。"""
 
-    def __init__(self, session, route, *, drive=False, dance=False, look=False, announce=None,
+    def __init__(self, session, route, *, drive=False, dance=False, look=False, announce=None, music=None,
                  allow_forward=True, gesture_clearance=False):
         self.session = session
         self.route = route
         self.travels = any(v != ZERO for v, _ in route)
         self.drive = drive
         self.dance = dance
+        self.music = music
         self.settings = GestureSettings(allow_forward, gesture_clearance)
         self.look = look
         self.announce = announce
@@ -268,6 +269,7 @@ class Controller:
         self._reset_forward()
         self.fist_absent_since = None
         self.forward_reason = ""
+        self.intro = None
         self.action_stopping = False
         self.look_cancelled = False
         self.stop_code = None
@@ -379,7 +381,11 @@ class Controller:
         self.playing = False
         self.route_stopped = self.travels
         # 还在识别或回正确认的手势只需撤销。已下发的动作由固件处理停止请求。
-        if (self.action or self.session.moving or self.session.tilted
+        if self.intro is not None:
+            self.intro = None
+            self.session.stop_action_audio()
+            self.stop_code = 0
+        elif (self.action or self.session.moving or self.session.tilted
                 or self.session.pose_started is not None):
             self.stop_code = self.session.interrupt_action()
         else:
@@ -499,7 +505,7 @@ class Controller:
         pending = self.session.action_pending()
         sitting = self.action in ("Sit", "RiseSit") and self.session.active
         feedback = self.session.active and bool(self.action) and inputs.error in ACTION_FEEDBACK
-        busy = (pending or self.action_stopping or now < self.lock_until
+        busy = (pending or self.intro is not None or self.action_stopping or now < self.lock_until
                 or (feedback and not sitting))
         if not busy and not sitting:
             if self.action in DANCES and self.session.active:
@@ -518,7 +524,7 @@ class Controller:
                 expected = 1005
         self.expected = expected
         interacting = self.session.active and not self.drive
-        action_locked = interacting and busy and (bool(self.action) or self.action_stopping)
+        action_locked = interacting and busy and self.intro is None and (bool(self.action) or self.action_stopping)
         fault = inputs.control_fault(now, expected, interacting=interacting, action_locked=action_locked)
         if self.manual_override:
             self._manual_tick(inputs, fault, dt)
@@ -664,6 +670,13 @@ class Controller:
             return
         if self.action_stopping:
             self._wait_action_stop(inputs, pending, now)
+            return
+        if self.intro is not None:
+            if self.exit_since is not None or missing or self.wait_for_center:
+                self._stop_action(pad)
+                self.status = "已取消动作，等待手势"
+            else:
+                self._dance_tick(now)
             return
         if self.action == "Sit":
             self._track_fist_release(inputs, now)
@@ -985,11 +998,32 @@ class Controller:
             self.unlocked_at = None
         self._perform(*ACTIONS[gesture], now)
 
+    def _dance_tick(self, now):
+        signal, requested, seconds = self.intro
+        if signal is not None and not signal.done():
+            if now - requested < 5:
+                self.status = "等待舞曲开始，单按 R1 取消"
+                return
+            self.session.stop_action_audio()
+            started = requested
+        else:
+            started = signal.result() if signal is not None else requested
+        if now < (requested if started is None else started) + DANCES[self.action]:
+            self.status = "舞曲前奏，单按 R1 取消"
+            return
+        self.intro = None
+        self.session.action(self.action, play_audio=False)
+        self.lock_until = now + seconds
+        self.status = self.action
+
     def _perform(self, action, seconds, now):
-        self.session.action(action)
+        if action in DANCES and self.music:
+            self.intro = (self.music(action), now, seconds)
+        else:
+            self.session.action(action)
+            self.lock_until = now + seconds
         self.action = action
         self.fist_absent_since = None
         self.settled_since = None
-        self.lock_until = now + seconds
         self.responded = True
-        self.status = action
+        self.status = "等待舞曲开始，单按 R1 取消" if self.intro else action

@@ -42,6 +42,53 @@ class DanceStopTests(unittest.TestCase):
         self.assertEqual(self.controller.action, "Dance2" if gesture == "double_index" else "Dance1")
         self.sport.reset_mock()
 
+    def test_music_lead_starts_at_playback_ack_and_never_queues_music_twice(self):
+        for gesture, name, ticks in [("victory", "Dance1", 30), ("double_index", "Dance2", 10)]:
+            with self.subTest(name=name):
+                self.setUp()
+                started = Future()
+                self.session.audio = self.controller.music = Mock(return_value=started)
+                self.dance(gesture)
+                for i in range(20, 31):
+                    self.tick(i)
+                started.set_result(3.0)
+                for i in range(31, 30 + ticks):
+                    self.tick(i)
+                    self.worker.submit.assert_not_called()
+                self.tick(30 + ticks)
+                self.worker.submit.assert_called_once_with(getattr(self.long, name))
+                self.session.audio.assert_called_once_with(name)
+                self.assertEqual(self.controller.lock_until, self.now + (20 if ticks == 30 else 42))
+
+    def test_stop_during_upload_and_intro_prevents_delayed_dance(self):
+        for acknowledged in (False, True):
+            with self.subTest(acknowledged=acknowledged):
+                self.setUp()
+                started = Future()
+                self.controller.music = Mock(return_value=started)
+                self.dance("victory")
+                if acknowledged:
+                    started.set_result(self.now)
+                self.tick(20, R1)
+                if not acknowledged:
+                    started.set_result(self.now)
+                for i in range(21, 64):
+                    self.tick(i)
+                self.worker.submit.assert_not_called()
+                self.stop_audio.assert_called_once()
+                self.assertTrue(self.controller.interacting)
+                self.assertFalse(self.controller.action_stopping)
+
+    def test_l1_exit_cancels_intro(self):
+        self.controller.music = Mock(return_value=None)
+        self.dance("double_index")
+        for i in range(20, 33):
+            self.tick(i, L1)
+        self.worker.submit.assert_not_called()
+        self.stop_audio.assert_called_once()
+        self.assertFalse(self.controller.interacting)
+        self.long.SwitchJoystick.assert_called_once_with(True)
+
     def test_r2_interrupts_dance2_during_rpc_and_waits_for_release(self):
         self.dance()
         self.tick(20, R2, camera=False)
