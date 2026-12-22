@@ -163,6 +163,83 @@ class Go2Inputs(unittest.TestCase):
         self.frame(code=1001)
         self.assertFalse(self.ctrl.interacting)
 
+    def start_sit(self):
+        self.sport.Sit.return_value = 0
+        self.enter()
+        for _ in range(12):
+            self.frame(gesture="fist")
+        self.sport.Sit.assert_called_once_with()
+        self.sport.reset_mock()
+
+    def test_sit_feedback_keeps_gesture_mode_until_standing(self):
+        self.start_sit()
+        for code in (1006, 2005, 100, 1013, 1006, 2005):
+            self.frame(code=code, speed=.12)
+            self.assertTrue(self.ctrl.interacting)
+        # 跨过五秒冷却，低机身、手势或镜头暂缺都不能触发动作。
+        for code in (2005, 1007, 100):
+            for _ in range(120):
+                self.frame(code=code, height=.16, gesture="palm", camera=code != 2005)
+            self.assertEqual(self.ctrl.action, "Sit")
+            self.assertTrue(self.ctrl.interacting and self.session.active)
+        for _ in range(18):
+            self.frame(gesture="palm")
+        self.assertFalse(self.sport.method_calls)
+        self.frame(speed=.15)
+        for _ in range(8):
+            self.frame()
+        self.assertEqual(self.ctrl.action, "Sit")
+        for _ in range(6):
+            self.frame()
+        self.assertEqual(self.ctrl.action, "")
+        for _ in range(12):
+            self.frame(gesture="palm")
+        self.assertEqual(self.sport.method_calls, [call.Hello()])
+        self.assertTrue(self.ctrl.interacting)
+
+    def test_sit_feedback_allows_l1_exit_and_does_not_allow_takeover(self):
+        self.start_sit()
+        for _ in range(120):
+            self.frame(code=2005, height=.16)
+        for _ in range(23):
+            self.frame(L1, code=2005, height=.16)
+        self.assertFalse(self.ctrl.interacting)
+        self.assertEqual(self.sport.method_calls, [call.StopMove(), call.SwitchJoystick(True)])
+        for code in (1006, 1007, 2005):
+            self.frame(code=code)
+            self.assertFalse(self.ctrl.ready)
+
+    def test_sit_does_not_mask_other_faults(self):
+        self.start_sit()
+        self.frame(code=2005, flag=36)
+        self.assertFalse(self.session.active)
+        self.sport.SwitchJoystick.assert_called_once_with(True)
+
+    def test_sit_after_look_up_never_restarts_route_or_replays_gesture(self):
+        self.ctrl = Controller(self.session, [((.1, 0, 0), 10)])
+        self.sport.Sit.return_value = 0
+        self.frame()
+        self.pose_without_range()
+        for _ in range(12):
+            self.frame(code=1091, gesture="fist", pitch=-.075, distance=math.inf)
+            if self.ctrl.pending_gesture:
+                break
+        self.assertEqual(self.ctrl.status, "回正并确认姿态")
+        self.frame(gesture="fist")
+        self.assertEqual(self.ctrl.status, "Sit")
+        self.sport.Sit.assert_called_once_with()
+        self.sport.reset_mock()
+        for code in (1006, 2005):
+            self.frame(code=code)
+        for _ in range(120):
+            self.frame(gesture="fist")
+        self.assertTrue(self.ctrl.interacting)
+        self.assertEqual(self.ctrl.action, "Sit")
+        for _ in range(90):
+            self.frame()
+        self.assertTrue(self.ctrl.interacting and self.ctrl.route_stopped)
+        self.assertFalse(self.sport.method_calls)
+
     def test_range_has_fixed_expiry(self):
         self.ctrl.configure(GestureSettings(gesture_clearance=True))
         self.enter()

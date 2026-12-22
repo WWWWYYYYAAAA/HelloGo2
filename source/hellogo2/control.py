@@ -15,6 +15,8 @@ CENTER_SECONDS = 0.5
 CLEAR_SECONDS = 1.0
 LOOK_RELEASE_SECONDS = 2.0
 POSE = 1091
+# 仅在本次 Sit 请求后等待这些反馈消退，不据此认定已经坐稳或站起。
+SIT_FEEDBACK = (1006, 1007, 2005)
 DEAD_ZONE = 0.15
 MIN_CLEARANCE = 0.40  # m
 MAX_SPEED = 0.25  # m/s
@@ -122,7 +124,7 @@ class Inputs:
     attitude: tuple = ()
     remote: Optional[Pad] = None
 
-    def sport_fault(self, now, expected=None):
+    def sport_fault(self, now, expected=None, *, sitting=False):
         if not 0 <= now - self.sport_stamp <= 0.5:
             return "等待运动状态"
         if self.error == 0:
@@ -136,7 +138,9 @@ class Inputs:
             return f"运动状态不允许接管 ({self.error})"
         if not (self.remote and self.remote.linked and 0 <= now - self.remote.stamp <= 0.30):
             return "等待手柄连接确认"
-        if not (0.20 <= self.height <= 0.45 and len(self.attitude) == 2
+        # Sit 时机身可能低于站立高度。恢复互动前另行确认站姿。
+        min_height = 0.0 if sitting else 0.20
+        if not (min_height <= self.height <= 0.45 and len(self.attitude) == 2
                 and all(math.isfinite(angle) for angle in self.attitude)
                 and all(math.isfinite(v) for v in self.velocity)):
             return "请检查机身高度和姿态"
@@ -159,14 +163,14 @@ class Inputs:
         return self.control_fault(now, expected) or self.perception_fault(
             now, need_camera, require_clearance)
 
-    def control_fault(self, now, expected=None):
+    def control_fault(self, now, expected=None, *, sitting=False):
         if not self.pad or not 0 <= now - self.pad.stamp <= 0.30:
             return "等待手柄"
         if self.pad.via_state and not self.pad.linked:
             return "等待手柄连接确认"
         if not all(math.isfinite(x) and abs(x) <= 1 for x in self.pad.axes):
             return "摇杆数据异常"
-        return self.sport_fault(now, expected)
+        return self.sport_fault(now, expected, sitting=sitting)
 
     def has_range(self, now):
         return (0 <= now - self.range_stamp <= 0.5 and math.isfinite(self.distance)
@@ -361,14 +365,49 @@ class Controller:
         self.responded = False
         self.status = "已停止舞蹈，等待手势"
 
+    def _wait_after_sit(self, inputs, now):
+        # 等待站姿反馈，不发起立、抬头或行走请求，也不重放刚才的手势。
+        if self.exit_since is not None:
+            self.settled_since = None
+            self.status = "继续按住 L1 退出互动"
+            return
+        self.status = "坐下后等待站稳，长按 L1 退出互动"
+        if (inputs.error not in (0, 100, 1013) or not inputs.still
+                or not 0.20 <= inputs.height <= 0.45 or len(inputs.attitude) != 2
+                or not all(abs(angle) <= .5 for angle in inputs.attitude)
+                or inputs.pad.keys or not inputs.pad.centered
+                or (inputs.remote and inputs.remote.linked
+                    and (inputs.remote.keys or not inputs.remote.centered))):
+            self.settled_since = None
+            return
+        if self.settled_since is None:
+            self.settled_since = inputs.sport_stamp
+        if inputs.sport_stamp - self.settled_since < CENTER_SECONDS:
+            return
+        scene = inputs.scene
+        if (not scene or scene.held or not 0 <= now - scene.stamp <= .75
+                or scene.stamp <= self.settled_since):
+            self.status = "等待实时画面"
+            return
+        if scene.gesture:
+            self.status = "请放下手后重试"
+            return
+        self.action = ""
+        self.settled_since = None
+        self.gesture = ""
+        self.gesture_since = None
+        self.responded = False
+        self.route_stopped = self.travels
+        self.status = "已站稳，等待手势"
+
     def tick(self, now, inputs):
         dt = 0 if self.last_tick is None else now - self.last_tick
         self.last_tick = now
         pending = self.session.action_pending()
         busy = (pending or self.dance_stopping or now < self.lock_until
                 or (self.session.active and self.action == "Hello" and inputs.error == 1006))
-        seated = not busy and self.action == "Sit" and self.session.active
-        if not busy and not seated:
+        sitting = self.action == "Sit" and self.session.active
+        if not busy and not sitting:
             self.action = ""
         expected = None
         if self.manual_override and inputs.error in (1005, 1015):
@@ -379,12 +418,12 @@ class Controller:
                 expected = POSE
             elif busy and self.action == "Hello":
                 expected = 1006
-            elif busy and self.action == "Sit":
-                expected = 1007
+            elif sitting and inputs.error in SIT_FEEDBACK:
+                expected = inputs.error
             elif self.session.moving:
                 expected = 1005
         self.expected = expected
-        fault = inputs.control_fault(now, expected)
+        fault = inputs.control_fault(now, expected, sitting=sitting)
         if self.manual_override:
             self._manual_tick(inputs, fault, dt)
             return
@@ -430,9 +469,11 @@ class Controller:
                 and self.ready and pad.keys == 0 and not self._unexpected_key(pad)):
             if pad.centered:
                 self.wait_for_center = False
-            elif busy or seated or self.wait_for_center:
+            elif busy or sitting or self.wait_for_center:
                 # 动作中推杆不移交，也不把这次偏转延迟到动作结束后执行。
                 self.wait_for_center = True
+                if sitting:
+                    self.settled_since = None
                 self.status = "等待动作完成" if busy else "请回中摇杆后再操作"
                 return
             else:
@@ -460,10 +501,6 @@ class Controller:
             self._cancel(fault or "控制循环超时")
             return
 
-        if seated:
-            # 不在坐姿下恢复轨迹或自动起立。照常等遥控器回中才交还。
-            self._cancel("坐下后交还手柄，请手动恢复站姿")
-            return
         if not self.session.active:
             if pad.keys == 0 and pad.centered:
                 self.hold_since = None
@@ -523,6 +560,9 @@ class Controller:
             self.status = "等待舞蹈完成，单按 R2 停舞" if self.action in DANCES else "等待动作完成"
             if self.exit_since is not None:
                 self.status = "继续按住 L1 退出互动"
+            return
+        if sitting:
+            self._wait_after_sit(inputs, now)
             return
         if self.exit_since is not None:
             self.empty_since = None
@@ -782,6 +822,7 @@ class Controller:
     def _perform(self, action, seconds, now):
         self.session.action(action)
         self.action = action
+        self.settled_since = None
         self.lock_until = now + seconds
         self.responded = True
         self.status = action

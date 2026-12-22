@@ -160,12 +160,20 @@ class GestureControlTests(unittest.TestCase):
         self.ctrl.tick(t, Inputs(Pad(t, 0), .1, t, 0, t, Scene(t, False, "")))
         self.sport.Dance1.assert_not_called()
 
-    def test_seated_returns_control_after_recentering_without_standing(self):
+    def test_seated_keeps_control_after_recentering_until_long_l1(self):
         self.arm()
         for i in range(12, 72):
             self.frame(i, "fist", lx=.8 if i > 60 else 0.)
         self.assertTrue(self.session.active)
         self.frame(72, "")
+        self.assertTrue(self.ctrl.interacting)
+        self.assertEqual(self.ctrl.action, "Sit")
+        self.assertEqual(self.sport.method_calls, [call.SwitchJoystick(False), call.StopMove(), call.Sit()])
+        self.frame(73, "", keys=L1)
+        self.frame(74, "")
+        self.assertTrue(self.session.active)
+        for i in range(75, 86):
+            self.frame(i, "", keys=L1)
         self.assertFalse(self.session.active)
         self.assertEqual(self.sport.method_calls[-1], call.SwitchJoystick(True))
         self.sport.RiseSit.assert_not_called()
