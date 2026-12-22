@@ -323,8 +323,17 @@ class Camera:
                         self.stop.wait(0.05)
                         continue
                     bad_frames = 0
-                    scene = (detector.detect(frame, stamp) if detector is not None
-                             else Scene(stamp, has_yolo=False, has_gestures=False))
+                    try:
+                        scene = (detector.detect(frame, stamp) if detector is not None
+                                 else Scene(stamp, has_yolo=False, has_gestures=False))
+                    except FloatingPointError as exc:
+                        # 失效的检测结果不能作为「无人」或仅手部画面触发控制。
+                        if self.warning != str(exc):
+                            print(exc, flush=True)
+                        self.warning = str(exc)
+                        self._display = None
+                        self.stop.wait(.1)
+                        continue
                     if self.web:
                         # 已经成功解码的相机 JPEG 可直接用于网页，不必再次压缩 1080p 图像。
                         if raw.startswith(b"\xff\xd8") and raw.endswith(b"\xff\xd9"):

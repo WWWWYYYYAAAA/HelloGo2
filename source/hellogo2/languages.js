@@ -232,6 +232,7 @@ const labels = {
 
 // 只在网页翻译服务端消息，SDK 方法名、数值和按键名保持原样。
 const messages = {
+ 'YOLOv8n 输出含 NaN 或 Inf，无法判断是否有人':['YOLOv8n 輸出含 NaN 或 Inf，無法判斷是否有人','YOLOv8n returned NaN or Inf. Person detection unavailable.'],
  '已切换到速度模式':['已切換至速度模式','Speed mode'],
  '相机坏帧，正在重试':['相機影像損壞，正在重試','Damaged frame skipped. Retrying…'],
  '等待数据':['等待資料','Waiting for data'],

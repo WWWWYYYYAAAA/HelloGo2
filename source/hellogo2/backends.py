@@ -56,13 +56,28 @@ class TorchYolo:
         if device == "cuda" and not torch.cuda.is_available():
             raise RuntimeError("CUDA 不可用，请检查 PyTorch 或指定 --device cpu")
         self.torch = torch
-        model = YOLO(str(path), task="detect").model
-        self.model = model.float().eval().fuse(verbose=False).to(device)
+        # PC2 的多线程 OpenBLAS 在 CPU 上融合 Conv/BN 会产生 NaN。
+        # 必须先把原始权重移到目标设备，ARM CPU 模式保留未融合的模型。
+        def load():
+            return YOLO(str(path), task="detect").model.float().eval().to(device)
+
+        self.model = load()
         self.device = str(next(self.model.parameters()).device)
         self.hardware = torch.cuda.get_device_name(0) if device == "cuda" else "CPU"
-        # 在取第一帧之前完成 CUDA 初始化。两条路径共用同一套缩放、筛选和 NMS。
+        fuse = device == "cuda" or platform.machine().lower() not in ("arm64", "aarch64")
+        if fuse:
+            self.model = self.model.fuse(verbose=False)
         import numpy as np
-        self.forward(np.zeros((1, 3, 640, 640), dtype=np.float32))
+        probe = np.zeros((1, 3, 640, 640), dtype=np.float32)
+        try:
+            self.forward(probe)
+        except FloatingPointError:
+            if not fuse:
+                raise
+            # fuse 会原地修改权重，必须从磁盘重新读取原始模型。
+            print("YOLO 融合模型自检失败，重新加载未融合权重", flush=True)
+            self.model = load()
+            self.forward(probe)
 
     def forward(self, blob):
         with self.torch.inference_mode():
@@ -70,7 +85,11 @@ class TorchYolo:
             if tuple(output.shape) != (1, 84, 8400):
                 raise RuntimeError(f"YOLOv8n 输出形状不符，{tuple(output.shape)}")
             # 拷回 CPU 后再统计耗时，包括 CUDA 完成计算所花时间。
-            return output.cpu().numpy()
+            values = output.cpu().numpy()
+            import numpy as np
+            if not np.isfinite(values).all():
+                raise FloatingPointError("YOLOv8n 输出含 NaN 或 Inf，无法判断是否有人")
+            return values
 
 
 def hand_label(points, width, height):

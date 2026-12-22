@@ -165,6 +165,8 @@ def run(args):
                 else:
                     controller.tick(now, inputs)
                 status, command = controller.status, session.command
+                if camera and camera.warning and inputs.scene is None and not controller.action:
+                    status = camera.warning
                 if web:
                     web.interacting = controller.interacting
                     web.action_locked = controller.interacting and (bool(controller.action) or controller.action_stopping)

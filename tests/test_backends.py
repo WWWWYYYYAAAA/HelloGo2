@@ -1,7 +1,7 @@
 """离线核对后端选择、手指几何规则和多人的跟踪隔离。"""
 import math
 import unittest
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -72,6 +72,72 @@ class Backends(unittest.TestCase):
     def test_basic_monitor_without_weights(self):
         with TemporaryDirectory() as tmp, ExitStack() as stack:
             self.assertIsNone(Camera(Path(tmp), preview=True)._detector(stack))
+
+    def test_fusion_runs_on_target_and_invalid_output_reloads_clean_weights(self):
+        import numpy as np
+
+        torch = Mock()
+        torch.cuda.is_available.return_value = True
+        torch.inference_mode.side_effect = nullcontext
+        calls = []
+
+        class Model:
+            def __init__(self):
+                self.fused = False
+
+            def to(self, device):
+                self.device = device
+                calls.append(("to", device))
+                return self
+
+            def parameters(self):
+                yield SimpleNamespace(device=self.device)
+
+            def fuse(self, verbose):
+                calls.append(("fuse", self.device))
+                self.fused = True
+                return self
+
+            def __call__(self, _):
+                result = Mock()
+                result.shape = (1, 84, 8400)
+                result.cpu.return_value.numpy.return_value = np.array([np.nan if self.fused else 0.])
+                return (result,)
+
+        def factory(*args, **kwargs):
+            yolo = Mock()
+            yolo.model.float.return_value.eval.return_value = Model()
+            return yolo
+
+        path = Mock()
+        path.read_bytes.return_value = b"fixture"
+        with patch.dict("sys.modules", torch=torch, ultralytics=SimpleNamespace(YOLO=factory)), \
+                patch("source.hellogo2.backends.sha256") as digest, \
+                patch("source.hellogo2.backends.optional_packages") as packages, \
+                patch("platform.machine", return_value="aarch64"):
+            from source.hellogo2.backends import PT_DIGEST
+            digest.return_value.hexdigest.return_value = PT_DIGEST
+            packages.return_value.is_dir.return_value = False
+            model = TorchYolo(path, "auto")
+            self.assertEqual(calls, [("to", "cuda"), ("fuse", "cuda"), ("to", "cuda")])
+            self.assertFalse(model.model.fused)
+            calls.clear()
+            TorchYolo(path, "cpu")
+            self.assertEqual(calls, [("to", "cpu")])
+
+    def test_rejects_nonfinite_inference(self):
+        import numpy as np
+
+        yolo = TorchYolo.__new__(TorchYolo)
+        yolo.torch = Mock()
+        yolo.torch.inference_mode.side_effect = nullcontext
+        yolo.device = "cpu"
+        output = Mock(shape=(1, 84, 8400))
+        yolo.model = Mock(return_value=(output,))
+        for value in (np.nan, np.inf, -np.inf):
+            output.cpu.return_value.numpy.return_value = np.array([0., value])
+            with self.assertRaisesRegex(FloatingPointError, "NaN"):
+                yolo.forward(Mock())
 
     def test_model_digest_checked_before_loading(self):
         with TemporaryDirectory() as tmp:
