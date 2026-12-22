@@ -28,7 +28,7 @@ Replace `eth0` with the network interface connected to Go2. Run one script at a 
 
 **Vision defaults to Ultralytics YOLOv8n with PyTorch and MediaPipe Hands.** YOLO uses CUDA when available. Add `--backend opencv` for ONNX and MediaPipe Gesture Recognizer. Run `python3 scripts/benchmark.py eth0` to [compare both on the same frames](docs/benchmark.md).
 
-## From an open palm to a raised paw
+## Project Build Outline
 
 ![Development workflow on Go2’s onboard PC2. MediaPipe tracks 21 hand landmarks. In gesture mode, an open palm triggers the SDK2 Hello() command and Go2 raises a paw.](docs/development-flow.png)
 

@@ -28,7 +28,7 @@ python3 scripts/web_test.py eth0
 
 **默认使用 Ultralytics YOLOv8n、PyTorch 和 MediaPipe Hands。** YOLO 优先使用 CUDA。加 `--backend opencv` 可切换到 ONNX 和 MediaPipe Gesture Recognizer。运行 `python3 scripts/benchmark.py eth0` 可[用同一批画面对比两套方案](docs/benchmark.md)。
 
-## 从张开手掌到 Go2 抬爪
+## 项目构建大纲
 
 ![Go2 机载 PC2 开发流程。MediaPipe 跟踪手部的 21 个关键点。手势模式下，识别到张开的手掌后，程序调用 SDK2 的 Hello() 让 Go2 抬爪。](docs/development-flow.png)
 
