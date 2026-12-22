@@ -38,3 +38,20 @@ def load_mediapipe():
 
         mediapipe_c_bindings.resources = importlib_resources
     return mediapipe
+
+
+def configure_dds():
+    """在 PC2 导入 SDK 前优先使用已安装的 0.10.x，避免误载系统另一版本。"""
+    import os
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    sdk = root / "third_party" / "unitree_sdk2_python"
+    if (sdk / "unitree_sdk2py" / "__init__.py").is_file() and str(sdk) not in sys.path:
+        sys.path.insert(0, str(sdk))
+    if os.environ.get("CYCLONEDDS_HOME"):
+        return
+    prefix = Path.home() / "cyclonedds" / "install"
+    version = prefix / "include/dds/version.h"
+    if (prefix / "lib/libddsc.so").is_file() and version.is_file() and 'DDS_VERSION "0.10.' in version.read_text():
+        os.environ["CYCLONEDDS_HOME"] = str(prefix)

@@ -30,7 +30,7 @@ class VisionWebTests(unittest.TestCase):
         with ExitStack() as stack, patch("cv2.dnn.readNetFromONNX") as net, \
                 patch.dict(sys.modules, {"mediapipe": None}):
             net.return_value.forward.return_value = rows
-            model = Detector(Path("models"), stack, yolo_only=True)
+            model = Detector(Path("models"), stack, yolo_only=True, backend="opencv")
             scene = model.detect(np.zeros((480, 640, 3), dtype=np.uint8), 1)
         self.assertTrue(scene.person)
         self.assertEqual(scene.gesture, "")
@@ -46,7 +46,7 @@ class VisionWebTests(unittest.TestCase):
                 threads = stack.enter_context(patch("cv2.setNumThreads"))
                 stack.enter_context(patch("platform.machine", return_value=arch))
                 stack.enter_context(patch("os.cpu_count", return_value=cores))
-                Detector(Path("models"), stack, yolo_only=True)
+                Detector(Path("models"), stack, yolo_only=True, backend="opencv")
                 threads.assert_called_once_with(expected)
 
     def test_smaller_box_after_tilt_is_not_a_departure(self):
@@ -55,7 +55,7 @@ class VisionWebTests(unittest.TestCase):
         close = [(20, 5, 42, 84, .92)]
         smaller = [(25, 10, 24, 45, .83)]
         with ExitStack() as stack, patch("cv2.dnn.readNetFromONNX"):
-            detector = Detector(Path("models"), stack, yolo_only=True)
+            detector = Detector(Path("models"), stack, yolo_only=True, backend="opencv")
             with patch.object(detector, "people", side_effect=[
                     smaller, close, smaller, [], smaller, smaller, smaller]):
                 flags = [detector.detect(frame, t).person for t in (0, 1, 2, 3, 4, 6, 9.1)]

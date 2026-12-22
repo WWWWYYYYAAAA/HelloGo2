@@ -6,8 +6,9 @@ root=$PWD
 export PYTHONPATH="$root/source${PYTHONPATH:+:$PYTHONPATH}"
 mode=${1:---full}
 case "$mode" in
+    --torch) exec bash third_party/install_torch.sh ;;
     --full|--basic|--dds-only|--yolo) ;;
-    *) echo "用法：bash third_party/install.sh [--dds-only | --basic | --yolo | --full]"; exit 2 ;;
+    *) echo "用法：bash third_party/install.sh [--dds-only | --basic | --yolo | --torch | --full]"; exit 2 ;;
 esac
 py=${PYTHON:-/usr/bin/python3}
 "$py" -c 'import sys; print(sys.executable, sys.version.split()[0]); assert sys.version_info >= (3,8) and sys.prefix == sys.base_prefix, "请使用系统 Python 3.8 或更新版本"'
@@ -135,6 +136,8 @@ if not entry.exists() or entry.read_text().strip() != str(source):
 PY
 "$py" - <<'PY'
 from pathlib import Path
+from hellogo2.compat import configure_dds
+configure_dds()
 import unitree_sdk2py
 from unitree_sdk2py.go2.sport.sport_client import SportClient
 from unitree_sdk2py.go2.video.video_client import VideoClient
@@ -145,15 +148,16 @@ print("SDK2", path)
 PY
 if [[ "$mode" == --basic ]]; then exit 0; fi
 if [[ "$mode" == --yolo ]]; then
-    "$py" scripts/download_models.py --yolo-only
-    "$py" scripts/vision_web.py --check
+    "$py" scripts/download_models.py --yolo-only --backend opencv
+    "$py" scripts/vision_web.py --check --backend opencv
     exit 0
 fi
 
 if ! "$py" -c 'from hellogo2.compat import load_mediapipe; load_mediapipe().tasks.vision.GestureRecognizer' 2>/dev/null; then
     pip_install -r third_party/vision.txt
 fi
-"$py" scripts/download_models.py
+"$py" scripts/download_models.py --backend opencv
+bash third_party/install_torch.sh
 # 机身音响使用 Go2 自带的 AudioHub，只需为本地英文合成准备模型。
 if ! "$py" -c 'import sherpa_onnx' 2>/dev/null; then
     pip_install --only-binary=:all: 'sherpa-onnx==1.12.40'
@@ -168,7 +172,7 @@ from pathlib import Path
 import numpy as np
 from hellogo2.vision import Detector
 with ExitStack() as stack:
-    detector = Detector(Path("models"), stack)
+    detector = Detector(Path("models"), stack, backend="opencv")
     detector.detect(np.zeros((360, 640, 3), dtype=np.uint8), 0)
 print("自检通过。在仓库根目录运行 python3 scripts/web.py eth0，按实际情况替换网卡名。")
 PY

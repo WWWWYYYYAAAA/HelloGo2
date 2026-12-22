@@ -61,6 +61,7 @@ def telemetry(inputs, status, command, interface, after="", expected=None, *, in
                             keys=[name for i, name in enumerate(BUTTONS) if pad.keys & (1 << i)])
     if scene and scene.visible_on_web(now):
         camera = dict(stamp=str(scene.stamp), fps=number(scene.fps), boxes=scene.boxes,
+                      backend=scene.backend, device=scene.device,
                       box_label="person" if scene.boxes else None,
                       person_gestures=scene.person_gestures if not scene.held else (),
                       gesture_conflict=scene.gesture_conflict and not scene.held,

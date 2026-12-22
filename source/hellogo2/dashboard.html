@@ -527,6 +527,7 @@ function camera(c){
  $('feed').hidden=$('fps').hidden=!c;
  $('waiting').hidden=!!c;
  $('yoloBadge').hidden=c?.has_yolo===false;
+ put('yoloBadge',c?.backend==='torch'?'YOLOv8n · Torch '+c.device.toUpperCase():'YOLOv8n');
  $('skeletonToggle').hidden=!c?.has_gestures || vision;
  if(!c || c.held || !c.has_gestures)$('hands').width=0;
  const detected=c && c.has_yolo!==false;

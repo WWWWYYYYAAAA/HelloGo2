@@ -9,6 +9,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Event, Thread
 
+from .backends import LegacyHands, TorchYolo
+
 
 @dataclass(frozen=True)
 class Scene:
@@ -27,6 +29,8 @@ class Scene:
 
     # 网页按推理结果发布时刻判断更新情况。控制逻辑始终使用取帧前的 stamp。
     published_at: float = 0.0
+    backend: str = "opencv"
+    device: str = "cpu"
 
     def visible_on_web(self, now):
         return bool(self.jpeg) and (self.held or 0 <= now - (self.published_at or self.stamp) <= .75)
@@ -52,10 +56,9 @@ def classify(hands, labels):
     if len(hands) != len(labels):
         return ""
     if len(hands) == 2:
-        if labels == ["Pointing_Up", "Pointing_Up"]:
-            return "double_index"
+        pointing = labels == ["Pointing_Up", "Pointing_Up"]
         if any(len(hand) != 21 for hand in hands):
-            return ""
+            return "double_index" if pointing else ""
         # 双手比心：拇指相接，两食指尖在拇指上方相接，手腕分开。
         left, right = hands
 
@@ -66,6 +69,8 @@ def classify(hands, labels):
         if (gap(0) > size > 0 and max(gap(4), gap(8)) < 0.65 * size
                 and all(h[4].y - h[8].y > 0.4 * size for h in hands)):
             return "heart"
+        if pointing:
+            return "double_index"
         if labels[0] == labels[1] and size > 0:
             if labels[0] == "Closed_Fist":
                 return "two_fists"
@@ -81,7 +86,11 @@ def classify(hands, labels):
 
 
 class Detector:
-    def __init__(self, directory: Path, stack: ExitStack, *, yolo_only=False):
+    backend = "opencv"
+    device = "cpu"
+
+    def __init__(self, directory: Path, stack: ExitStack, *, yolo_only=False,
+                 backend="torch", device="auto"):
         import cv2
 
         # 8 核 Orin NX 上实测 6 线程更快。为相机、手部识别和 DDS 留出 CPU 余量。
@@ -89,10 +98,22 @@ class Detector:
         if platform.machine().lower() in ("arm64", "aarch64"):
             threads = max(2, min(6, (os.cpu_count() or 1) - 2))
         cv2.setNumThreads(threads)
-        self.net = cv2.dnn.readNetFromONNX(str(directory / "yolov8n.onnx"))
+        self.backend = backend
+        if backend == "torch":
+            self.net = TorchYolo(directory / "yolov8n.pt", device)
+            self.device = self.net.device
+            # Ultralytics 导入时可能修改 OpenCV 的线程数。
+            cv2.setNumThreads(threads)
+        elif backend == "opencv" and device in ("cpu", "auto"):
+            self.net = cv2.dnn.readNetFromONNX(str(directory / "yolov8n.onnx"))
+        else:
+            raise ValueError(f"不支持的推理配置 {backend} / {device}")
         self.hands = None
         self.last_near = -math.inf
         if yolo_only:
+            return
+        if backend == "torch":
+            self.hands = LegacyHands(stack)
             return
 
         from .compat import load_mediapipe
@@ -115,8 +136,12 @@ class Detector:
         left, top = (640 - w) // 2, (640 - h) // 2
         square = np.full((640, 640, 3), 114, dtype=np.uint8)
         square[top:top+h, left:left+w] = cv2.resize(frame, (w, h))
-        self.net.setInput(cv2.dnn.blobFromImage(square, 1 / 255.0, swapRB=True))
-        rows = self.net.forward()[0].T
+        blob = cv2.dnn.blobFromImage(square, 1 / 255.0, swapRB=True)
+        if self.backend == "torch":
+            rows = self.net.forward(blob)[0].T
+        else:
+            self.net.setInput(blob)
+            rows = self.net.forward()[0].T
         candidates = rows[(rows[:, 4] >= 0.5) & (np.argmax(rows[:, 4:], axis=1) == 0)]
         boxes, scores = [], []
         for cx, cy, bw, bh, score in candidates[:, :5]:
@@ -145,13 +170,14 @@ class Detector:
         if near:
             self.last_near = stamp
         scene = Scene(stamp, bool(near), boxes=boxes, inference_ms=inference_ms,
+                      backend=self.backend, device=self.device,
                       has_gestures=self.hands is not None)
         if self.hands is None:
             return scene
         # 每个框独立识别至多两只手，不把不同人的手拼成双手指令。
         gestures, landmarks = [], []
         for box in people:
-            name, hands = self._recognize(frame, box)
+            name, hands = self._recognize(frame, box, track=len(people) == 1)
             gestures.append(name)
             landmarks.extend(hands)
         participants = [i for i, name in enumerate(gestures) if name]
@@ -169,24 +195,28 @@ class Detector:
         return replace(scene, gesture=gesture, person_gestures=tuple(gestures),
                        hand_landmarks=tuple(landmarks))
 
-    def _recognize(self, frame, box):
+    def _recognize(self, frame, box, *, track=False):
         import cv2
 
         height, width = frame.shape[:2]
         x, y, w, h, _ = box
         rgb = cv2.cvtColor(frame[y:y+h, x:x+w], cv2.COLOR_BGR2RGB)
-        image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=rgb)
-        result = self.hands.recognize(image)
-        labels = [g[0].category_name if g and g[0].score >= 0.65 else "" for g in result.gestures]
+        if self.backend == "torch":
+            points, labels = self.hands.recognize(rgb, box[:4] if track else None)
+        else:
+            image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=rgb)
+            result = self.hands.recognize(image)
+            points = result.hand_landmarks
+            labels = [g[0].category_name if g and g[0].score >= 0.65 else "" for g in result.gestures]
         # MediaPipe 看到的是行人框裁出的图。叠加到网页前还原偏移和缩放，
         # 手势判定仍使用模型输出的原始坐标。
         landmarks = tuple(
             tuple(((x + pt.x * w) / width, (y + pt.y * h) / height) for pt in hand)
-            for hand in result.hand_landmarks
+            for hand in points
             if len(hand) == 21 and all(math.isfinite(pt.x) and math.isfinite(pt.y) for pt in hand)
         )
         # 一只手的数据损坏时，不能把双手指令误判为单手指令。
-        gesture = classify(result.hand_landmarks, labels) if len(landmarks) == len(result.hand_landmarks) else ""
+        gesture = classify(points, labels) if len(landmarks) == len(points) else ""
         return gesture, landmarks
 
 
@@ -204,7 +234,9 @@ def decode(data):
 
 
 class Camera:
-    def __init__(self, directory, web=False, *, yolo_only=False, preview=False):
+    def __init__(self, directory, web=False, *, yolo_only=False, preview=False, backend="torch", device="auto"):
+        self.backend = backend
+        self.device = device
         self.preview = preview
         self.yolo_only = yolo_only
         self.web = web
@@ -235,12 +267,14 @@ class Camera:
         self.thread.join(timeout=3)
 
     def _detector(self, stack):
-        if not self.preview:
-            return Detector(self.directory, stack, yolo_only=self.yolo_only)
+        if not self.preview or self.backend == "torch":
+            # 显式选择 torch 时不允许静默退回其他后端。
+            return Detector(self.directory, stack, yolo_only=self.yolo_only,
+                            backend=self.backend, device=self.device)
         # 只有设备测试页可降级为纯画面。控制程序仍要求完整的视觉输入。
         for yolo_only in (False, True):
             try:
-                return Detector(self.directory, stack, yolo_only=yolo_only)
+                return Detector(self.directory, stack, yolo_only=yolo_only, backend=self.backend, device=self.device)
             except Exception as error:
                 print(f"视觉模型加载失败，{'仅显示视频' if yolo_only else '尝试只运行 YOLO'}。{error}",
                       flush=True)
@@ -252,6 +286,8 @@ class Camera:
 
             with ExitStack() as stack:
                 detector = self._detector(stack)
+                if detector:
+                    print(f"YOLOv8n {detector.backend} / {detector.device}", flush=True)
                 video = VideoClient()
                 video.SetTimeout(1.0)
                 video.Init()

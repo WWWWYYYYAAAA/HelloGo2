@@ -14,7 +14,7 @@ from source.hellogo2 import app
 class StartupTests(unittest.TestCase):
     def options(self, *flags, **mode):
         with TemporaryDirectory() as folder:
-            for name in ("yolov8n.onnx", "gesture_recognizer.task"):
+            for name in ("yolov8n.pt", "yolov8n.onnx", "gesture_recognizer.task"):
                 (Path(folder) / name).touch()
             argv = ["script.py", "lo", "--models", folder, *flags]
             with patch.object(sys, "argv", argv), patch.object(app, "run") as run:
@@ -29,6 +29,13 @@ class StartupTests(unittest.TestCase):
         args = self.options("--headless")
         self.assertFalse(args.web)
         self.assertTrue(args.vision and args.look and args.dance)
+
+    def test_torch_default_and_opencv_alternative(self):
+        for mode in ({}, {"monitor": True}, {"capture": True}):
+            self.assertEqual(self.options(**mode).backend, "torch")
+            self.assertEqual(self.options(**mode).device, "auto")
+            self.assertEqual(self.options("--backend", "opencv", **mode).backend, "opencv")
+        self.assertEqual(self.options("--device", "cpu").device, "cpu")
 
     def test_gesture_defaults_and_overrides(self):
         self.assertTrue(self.options().allow_forward)
@@ -71,7 +78,7 @@ class StartupTests(unittest.TestCase):
 
     def test_preview_scripts(self):
         with TemporaryDirectory() as folder:
-            (Path(folder) / "yolov8n.onnx").touch()
+            (Path(folder) / "yolov8n.pt").touch()
             for script in (vision_web, web_test):
                 for flags in ([], ["--headless"]):
                     argv = ["test.py", "lo", "--models", folder, *flags]
@@ -89,3 +96,4 @@ class StartupTests(unittest.TestCase):
                         if script is web_test and serve.called:
                             self.assertEqual(serve.call_args.kwargs["speaker"].output, "builtin")
                         self.assertEqual(camera.call_args.kwargs["web"], not flags)
+                        self.assertEqual(camera.call_args.kwargs["backend"], "torch")

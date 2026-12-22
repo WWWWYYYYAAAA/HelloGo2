@@ -11,6 +11,8 @@ from pathlib import Path
 from threading import Event
 
 from .audio import SpeakerOutput, add_speaker_option
+from .backends import add_vision_options, check_vision_options
+from .compat import configure_dds
 from .dashboard import add_web_options, serve
 from .control import Controller, Inputs, L1, Pad, ZERO, load_route
 from .robot import Sensors, SportSession, connect_sport
@@ -73,6 +75,7 @@ def voice_prompts(speaker, stack, *, clips=False):
 
 def run(args):
     capture = args.capture
+    configure_dds()
     from unitree_sdk2py.core.channel import ChannelFactoryInitialize
 
     route = load_route(args.trajectory) if args.trajectory else [(ZERO, 10)]
@@ -108,7 +111,9 @@ def run(args):
         # 驾驶和基本监测的网页可以只预览视频，无需额外安装手势模型。
         camera = None
         if args.vision or args.web:
-            camera = stack.enter_context(Camera(args.models, args.web or bool(capture), preview=not args.vision))
+            camera = stack.enter_context(Camera(
+                args.models, args.web or bool(capture), preview=not args.vision,
+                backend=args.backend, device=args.device))
         if not args.monitor:
             play, stop_audio = audio_player(args.audio, stack) if args.audio else (None, None)
             announce = voice_prompts(output, stack) if output else None
@@ -183,6 +188,7 @@ def start(*, monitor=False, drive=False, speaker=None, capture=None):
                         trajectory=None, audio=None, look=False, dance=False, allow_forward=False,
                         gesture_clearance=False)
     add_web_options(parser)
+    add_vision_options(parser)
     parser.add_argument("--models", type=Path, default=Path(__file__).resolve().parents[2] / "models")
     if monitor:
         parser.add_argument("--vision", action="store_true", help="要求完整视觉模型，关闭网页时仍检查视觉")
@@ -207,9 +213,7 @@ def start(*, monitor=False, drive=False, speaker=None, capture=None):
     args = parser.parse_args()
     if getattr(args, "preload_audio", False) and (args.audio or args.speaker_output != "builtin"):
         parser.error("--preload-audio 仅适用于机身扬声器，不可同时使用 --audio 或 --speaker external")
-    if args.vision and any(not (args.models / name).is_file()
-                           for name in ("gesture_recognizer.task", "yolov8n.onnx")):
-        parser.error("缺少视觉模型，请先运行 python3 scripts/download_models.py")
+    check_vision_options(parser, args, required=args.vision)
     try:
         run(args)
     except (ImportError, OSError, RuntimeError, ValueError) as exc:
