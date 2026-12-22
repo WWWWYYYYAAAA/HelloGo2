@@ -224,6 +224,7 @@ class Go2Inputs(unittest.TestCase):
 
     def start_sit(self):
         self.sport.Sit.return_value = 0
+        self.sport.RiseSit.return_value = 0
         self.enter()
         for _ in range(12):
             self.frame(gesture="fist")
@@ -235,10 +236,10 @@ class Go2Inputs(unittest.TestCase):
         for code in (1006, 2005, 100, 1013, 1006, 2005):
             self.frame(code=code, speed=.12)
             self.assertTrue(self.ctrl.interacting)
-        # 跨过五秒冷却，低机身、手势或镜头暂缺都不能触发动作。
+        # 跨过五秒冷却，保持握拳或镜头暂缺都不能触发动作。
         for code in (2005, 1007, 100):
             for _ in range(120):
-                self.frame(code=code, height=.16, gesture="palm", camera=code != 2005)
+                self.frame(code=code, height=.16, gesture="fist", camera=code != 2005)
             self.assertEqual(self.ctrl.action, "Sit")
             self.assertTrue(self.ctrl.interacting and self.session.active)
         for _ in range(18):
@@ -259,6 +260,8 @@ class Go2Inputs(unittest.TestCase):
     def test_sit_feedback_allows_l1_exit_and_does_not_allow_takeover(self):
         self.start_sit()
         for _ in range(120):
+            self.frame(code=2005, height=.16, gesture="fist")
+        for _ in range(99):
             self.frame(code=2005, height=.16)
         for _ in range(23):
             self.frame(L1, code=2005, height=.16)
@@ -267,6 +270,97 @@ class Go2Inputs(unittest.TestCase):
         for code in (1006, 1007, 2005):
             self.frame(code=code)
             self.assertFalse(self.ctrl.ready)
+
+    def test_five_seconds_without_fist_rises_once_then_resumes_gestures(self):
+        self.start_sit()
+        # 第一帧松拳时仍在 Sit 冷却期，不再额外等五秒。
+        for _ in range(100):
+            self.frame(code=1007, height=.16)
+        self.sport.RiseSit.assert_not_called()
+        for _ in range(2):
+            self.frame(code=1007, height=.16)
+        self.sport.RiseSit.assert_called_once_with()
+        for _ in range(140):
+            self.frame(code=2005, height=.16, gesture="palm")
+        self.assertEqual(self.sport.method_calls, [call.RiseSit()])
+        for _ in range(15):
+            self.frame()
+        self.assertTrue(self.ctrl.interacting and self.session.active)
+        self.assertEqual(self.ctrl.action, "")
+        for _ in range(12):
+            self.frame(gesture="palm")
+        self.assertEqual(self.sport.method_calls, [call.RiseSit(), call.Hello()])
+
+    def test_sit_release_needs_five_continuous_seconds(self):
+        self.start_sit()
+        for interruption in (dict(gesture="fist"), dict(gesture="two_fists"),
+                             dict(camera=False), dict(lx=.7), dict(keys=L1)):
+            for _ in range(98):
+                self.frame(code=1007, height=.16)
+            self.frame(code=1007, height=.16, **interruption)
+            self.sport.RiseSit.assert_not_called()
+        for _ in range(105):
+            self.frame(code=1007, height=.16, gesture="palm")
+        self.assertEqual(self.sport.method_calls, [call.RiseSit()])
+
+    def test_sit_release_ignores_held_frames_and_fists_outside_active_box(self):
+        self.start_sit()
+        for _ in range(100):
+            self.frame(code=1007, height=.16, gesture="fist")
+        for scene in (Scene(0, held=True), Scene(0, person_gestures=("", "fist")),
+                      Scene(0, person_gestures=("palm", "heart")), Scene(0, has_gestures=False)):
+            for _ in range(98):
+                self.frame(code=1007, height=.16)
+            self.ctrl.tick(self.now, self.sensors.snapshot(replace(scene, stamp=self.now)))
+            self.assertIsNone(self.ctrl.fist_absent_since)
+        self.sport.RiseSit.assert_not_called()
+
+    def test_sit_release_respects_enabled_clearance(self):
+        self.start_sit()
+        self.ctrl.configure(GestureSettings(gesture_clearance=True))
+        for _ in range(120):
+            self.frame(code=1007, height=.16, distance=.25)
+        self.sport.RiseSit.assert_not_called()
+        for _ in range(25):
+            self.frame(code=1007, height=.16, distance=2.)
+        self.sport.RiseSit.assert_called_once_with()
+
+    def test_sit_waits_for_rpc_and_never_retries_failed_rise(self):
+        from concurrent.futures import Future
+        self.enter()
+        sit, rise = Future(), Future()
+        self.session.worker = Mock()
+        self.session.worker.submit.side_effect = [sit, rise]
+        for _ in range(12):
+            self.frame(gesture="fist")
+        for _ in range(120):
+            self.frame(code=1007, height=.16)
+        self.session.worker.submit.assert_called_once_with(self.sport.Sit)
+        sit.set_result(0)
+        self.frame(code=1007, height=.16)
+        rise.set_result(3104)
+        with patch("builtins.print"):
+            for _ in range(140):
+                self.frame(code=1007, height=.16)
+        self.assertEqual(self.session.worker.submit.call_args_list,
+                         [call(self.sport.Sit), call(self.sport.RiseSit)])
+        self.assertIn("起身未确认", self.ctrl.status)
+        self.assertTrue(self.ctrl.interacting)
+
+    def test_unconfirmed_sit_does_not_issue_rise(self):
+        from concurrent.futures import Future
+        self.enter()
+        result = Future()
+        result.set_result(3104)
+        self.session.worker = Mock()
+        self.session.worker.submit.return_value = result
+        with patch("builtins.print"):
+            for _ in range(12):
+                self.frame(gesture="fist")
+            for _ in range(140):
+                self.frame(code=1007, height=.16)
+        self.session.worker.submit.assert_called_once_with(self.sport.Sit)
+        self.assertTrue(self.ctrl.interacting)
 
     def test_sit_does_not_mask_other_faults(self):
         self.start_sit()

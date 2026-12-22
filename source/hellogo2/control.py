@@ -14,6 +14,7 @@ HOLD_SECONDS = 1.0
 CENTER_SECONDS = 0.5
 CLEAR_SECONDS = 1.0
 LOOK_RELEASE_SECONDS = 2.0
+FIST_RELEASE_SECONDS = 5.0
 POSE = 1091
 # 本机在不同手势动作中都上报过这两个值。仅等待反馈消退，不据此认定动作成功。
 ACTION_FEEDBACK = (1006, 2005)
@@ -228,6 +229,7 @@ class Controller:
         self.clear_since = None
 
     def _reset_route(self):
+        self.fist_absent_since = None
         self.dance_stopping = False
         self.stop_code = None
         self.settled_since = None
@@ -367,13 +369,47 @@ class Controller:
         self.responded = False
         self.status = "已停止舞蹈，等待手势"
 
+    def _track_fist_release(self, inputs, now):
+        # 使用相机帧时间。冷却期间也计时，旧图或识别中断不能当作松拳。
+        scene = inputs.scene
+        if (not scene or scene.held or not scene.has_gestures or not 0 <= now - scene.stamp <= .75
+                or scene.gesture_conflict or scene.gesture in ("fist", "two_fists")
+                or any(g in ("fist", "two_fists") for g in scene.person_gestures)
+                or inputs.pad.keys or not inputs.pad.centered
+                or (inputs.remote and inputs.remote.linked
+                    and (inputs.remote.keys or not inputs.remote.centered))):
+            self.fist_absent_since = None
+        elif self.fist_absent_since is None or scene.stamp < self.fist_absent_since:
+            self.fist_absent_since = scene.stamp
+
     def _wait_after_sit(self, inputs, now):
-        # 等待站姿反馈，不发起立、抬头或行走请求，也不重放刚才的手势。
         if self.exit_since is not None:
             self.settled_since = None
             self.status = "继续按住 L1 退出互动"
             return
-        self.status = "坐下后等待站稳，长按 L1 退出互动"
+        self.status = "等待站稳，长按 L1 退出互动"
+        if self.action == "Sit" and (inputs.error == 1007 or 0 < inputs.height < .20):
+            self.settled_since = None
+            if self.settings.gesture_clearance and inputs.has_range(now):
+                self._check_clearance(inputs)
+            if self.session.action_code != 0:
+                self.status = "坐下未确认，长按 L1 交还手柄"
+            elif not inputs.scene or inputs.scene.held or not 0 <= now - inputs.scene.stamp <= .75:
+                self.status = "等待实时画面"
+            elif self.fist_absent_since is None:
+                self.status = "坐姿保持，松拳 5 秒后起身"
+            elif inputs.scene.stamp - self.fist_absent_since < FIST_RELEASE_SECONDS:
+                self.status = "松拳计时中，重新握拳可取消起身"
+            elif self.settings.gesture_clearance and (not inputs.has_range(now) or self.blocked):
+                self.status = "起身前请确认前方距离"
+            elif inputs.still:
+                # RiseSit 只用于本轮 Sit，提交后改为等待站姿，不补发起身请求。
+                self._perform("RiseSit", 0, now)
+            return
+        if self.action == "RiseSit" and self.session.action_code != 0:
+            self.status = "起身未确认，长按 L1 交还手柄"
+            self.settled_since = None
+            return
         if (inputs.error not in (0, 100, 1013) or not inputs.still
                 or not 0.20 <= inputs.height <= 0.45 or len(inputs.attitude) != 2
                 or not all(abs(angle) <= .5 for angle in inputs.attitude)
@@ -406,7 +442,7 @@ class Controller:
         dt = 0 if self.last_tick is None else now - self.last_tick
         self.last_tick = now
         pending = self.session.action_pending()
-        sitting = self.action == "Sit" and self.session.active
+        sitting = self.action in ("Sit", "RiseSit") and self.session.active
         feedback = self.session.active and bool(self.action) and inputs.error in ACTION_FEEDBACK
         busy = (pending or self.dance_stopping or now < self.lock_until
                 or (feedback and not sitting))
@@ -475,6 +511,7 @@ class Controller:
                 self.wait_for_center = True
                 if sitting:
                     self.settled_since = None
+                    self.fist_absent_since = None
                 self.status = "等待动作完成" if busy else "请回中摇杆后再操作"
                 return
             else:
@@ -554,6 +591,8 @@ class Controller:
         if self.dance_stopping:
             self._wait_dance_stop(inputs, pending, now)
             return
+        if self.action == "Sit":
+            self._track_fist_release(inputs, now)
         if busy:
             if inputs.has_range(now):
                 self._check_clearance(inputs)
@@ -844,6 +883,7 @@ class Controller:
     def _perform(self, action, seconds, now):
         self.session.action(action)
         self.action = action
+        self.fist_absent_since = None
         self.settled_since = None
         self.lock_until = now + seconds
         self.responded = True

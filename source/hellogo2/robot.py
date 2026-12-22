@@ -122,6 +122,7 @@ class SportSession:
         self.action_client = action_client if action_client is not None else sport
         self.worker = worker
         self.pending = None
+        self.action_code = None
         self.clock = clock
         self.active = False
         self.pose_started = None
@@ -225,6 +226,7 @@ class SportSession:
             return True
         result, self.pending = self.pending, None
         code = result.result()
+        self.action_code = code
         if code:
             # 超时不代表未执行。不得补发长动作，也不要因迟到的回执交还手柄。
             print(f"{self.action_name} 回执 {code}，不重复发送", flush=True)
@@ -233,12 +235,14 @@ class SportSession:
     def action(self, name):
         if self.pending is not None:
             raise RuntimeError("已有动作等待回执")
+        self.action_code = None
         # 手柄面板上的 Love 对应 SDK2 的 Heart，保留原录音名。
         method = "Heart" if name == "Love" else name
         if self.audio and method in ("Hello", "Heart", "Dance1", "Dance2"):
             self.audio(method)
         if self.worker is None:
             self.call(method)
+            self.action_code = 0
         else:
             self.action_name = name
             self.pending = self.worker.submit(getattr(self.action_client, method))

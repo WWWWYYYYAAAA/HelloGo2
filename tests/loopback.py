@@ -136,11 +136,11 @@ def test_loopback(stack):
     assert clips == ["Hello"], clips
     # 仅发往上面的回环模拟服务，核对各手势对应的真实 SDK2 方法和编号。
     requests.clear()
-    for name in ("Stretch", "Love", "Scrape", "FrontJump", "Sit", "FrontPounce", "Dance1", "Dance2"):
+    for name in ("Stretch", "Love", "Scrape", "FrontJump", "Sit", "RiseSit", "FrontPounce", "Dance1", "Dance2"):
         session.action(name)
         assert session.pending.result(timeout=2) == 0
         assert not session.action_pending()
-    assert [r[0] for r in requests] == [1017, 1036, 1029, 1031, 1009, 1032, 1022, 1023], requests
+    assert [r[0] for r in requests] == [1017, 1036, 1029, 1031, 1009, 1010, 1032, 1022, 1023], requests
     until = time.monotonic() + 2
     while len(clips) < 4 and time.monotonic() < until:
         time.sleep(.02)
