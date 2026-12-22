@@ -115,13 +115,19 @@
     <path d="M-74 74H95" stroke="#CCD7D6"/>
     <!-- The far foreleg reaches forward to greet. -->
     <path d="M-39-28-67 22-104-1M42-24 79 9 32 63" stroke="#708688" stroke-width="14" fill="none"/>
-    <ellipse cx="31" cy="65" rx="12" ry="8" fill="#708688" stroke="none"/>
-    <ellipse cx="-106" cy="-2" rx="11" ry="7" transform="rotate(23 -106 -2)" fill="#263B40" stroke-width="2"/>
+    <defs>
+      <g id="ball-foot">
+        <circle r="10" stroke-width="3"/>
+        <path d="M-5-2Q-4-5-1-5.5" stroke="#fff" stroke-opacity=".6" fill="none" stroke-width="2.3"/>
+      </g>
+    </defs>
+    <use xlink:href="#ball-foot" x="31" y="62.5" fill="#82999A" stroke="#607879"/>
+    <use xlink:href="#ball-foot" x="-106" y="-2" fill="#354F58"/>
     <path d="M-112-20l-2-11m-8 18-8-6m30-1 4-9" stroke="#007D71"/>
     <!-- High rounded nose, low camera housing and sloping back. -->
     <path d="M-87-33C-85-57-81-70-66-70L-42-68C-25-67-26-55-13-51Q2-47 31-45Q46-44 49-34L64-29 58-12Q14-14-22-19L-68-24Z" fill="#fff"/>
-    <path d="M-87-34Q-78-31-59-34Q-54-35-55-30C-56-20-74-14-84-19Q-92-23-87-34Z" fill="#354F58"/>
-    <circle cx="-77" cy="-26" r="4.5" stroke="none" fill="#42E3BC"/>
+    <path id="camera-dome" d="M-87-33H-53A17 17 0 0 1-87-33Z" fill="#101619" stroke="#101619"/>
+    <circle cx="-74" cy="-25" r="4.5" stroke="none" fill="#42E3BC"/>
     <path d="M-9-39 20-36M-6-31 12-29" stroke-width="3.5" stroke="#007D71"/>
     <!-- Both supporting legs bend back at the knee, then taper into rounded feet. -->
     <path d="M-35-27Q-9-9 1 4L-44 56Q-51 65-38 66L19 9Q23 5 17-1L-22-40Z" fill="#E2EDED"/>
@@ -130,8 +136,8 @@
     <ellipse cx="-33" cy="-34" rx="16" ry="15" fill="#fff"/>
     <ellipse cx="63" cy="-27" rx="16" ry="15" fill="#fff"/>
     <path d="M-38-40a8 8 0 0 1 11 1M58-33a8 8 0 0 1 11 1" stroke="#007D71" stroke-width="3.5" fill="none"/>
-    <ellipse cx="-43" cy="64" rx="14" ry="9" fill="#354F58"/>
-    <ellipse cx="64" cy="64" rx="14" ry="9" fill="#354F58"/>
+    <use xlink:href="#ball-foot" x="-43" y="62.5" fill="#354F58"/>
+    <use xlink:href="#ball-foot" x="64" y="62.5" fill="#354F58"/>
   </g>
 <path d="M590 811h52m-14-13 14 13-14 13" fill="none" stroke="#758687" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
 <path d="M895 811h52m-14-13 14 13-14 13" fill="none" stroke="#758687" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
