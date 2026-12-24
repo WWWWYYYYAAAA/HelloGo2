@@ -3,7 +3,36 @@
 > [!WARNING]
 > 当前版本并非正式版本，尚未经过全面的稳定性测试。
 
-[English](README.md) · **简体中文** · [MIT 许可证](LICENSE)
+[English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [MIT 许可证](LICENSE)
+
+## 核心理念（候选一）
+
+传统的编程教学往往把重点放在学习语法、记忆 API 和理解复杂算法上，学生很少有时间从全局了解一个系统是如何设计出来的。借助 Codex 等 AI 编程工具，学生可以采用自顶向下的方法，从一开始就探索和搭建完整的系统。学习的重点也从预先掌握实现细节，转向明确问题、设计系统结构、比较不同方案，并做出有依据的工程决策。等到实际需要时，学生再深入学习背后的理论和算法，也就更容易理解它们在整个系统中发挥的作用。
+
+- **Top-Down vs. Bottom-Up** — 自顶向下与自底向上
+- **Big-Picture Thinking** — 全局思维
+- **Systems Thinking** — 系统性思维
+- **Problem Decomposition** — 问题分解
+- **Abstraction** — 抽象
+- **Trade-offs** — 取舍与权衡
+- **Exploration vs. Exploitation** — 探索与利用
+- **Encapsulation vs. Direct Access** — 封装与直接访问
+- **Layered vs. Flat Architecture** — 分层架构与扁平架构
+- **Simplicity vs. Flexibility** — 简洁性与灵活性
+- **Informed Decision-Making** — 有依据的决策
+- **Learning on Demand** — 按需学习
+
+## 核心理念（候选二）
+
+**你一张开手掌，Go2 怎么就知道该抬爪了？**
+
+即使从没写过代码，学生也能通过一个小实验探索这个问题。我们从一次打招呼入手，手把手带学生操作，每一步都告诉他们去哪里看、会看到什么、卡住了怎么查。每次只讲完成这一步用得上的知识，让学生亲手改一点代码，看看结果有什么变化。试过第二个手势后，学生也许就会好奇，Go2 是怎么认出不同手势，又是怎么决定下一步动作的？
+
+1. **找到打招呼的指令。** 在 `HelloGo2` 文件夹里打开终端，输入 `python3 scripts/demo.py`，按回车。在输出中找找 `SportClient.Hello()`，这就是让 Go2 抬爪打招呼的指令。演示程序会模拟手势并打印指令，没有机器狗和相机也能试。
+2. **只改一个词。** 猜一猜，如果把张开的手掌换成拳头，Go2 会做什么？打开 [app.py](source/hellogo2/app.py)，在 `demo()` 里找到 `"palm"`（手掌），改成 `"fist"`（拳头）。保留英文双引号，保存文件，再运行一次刚才的命令。
+3. **看看猜对了没。** 找找输出里有没有 `SportClient.Sit()`，它表示让 Go2 坐下。如果看到的还是 `Hello()`，检查一下文件有没有保存，改的是不是当前项目里的那份。把 `"fist"` 改回 `"palm"` 并保存。再看看[下方的手势示例](#项目简介)，你觉得相机画面里有哪些线索能帮程序区分手掌和拳头？
+
+## 项目简介
 
 向 Go2 张开手掌，它会抬爪打招呼。HelloGo2 用 Python 和 [Unitree SDK2](https://github.com/unitreerobotics/unitree_sdk2_python) 高层运动服务连接前置相机、手势识别和手柄，无需 ROS。
 

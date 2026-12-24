@@ -3,7 +3,36 @@
 > [!WARNING]
 > This is not an official release. HelloGo2 has not undergone comprehensive stability testing.
 
-**English** · [简体中文](README.zh-CN.md) · [MIT License](LICENSE)
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [MIT License](LICENSE)
+
+## Main Idea — Candidate 1
+
+Traditionally, programming education has focused on learning syntax, memorizing APIs, and understanding complex algorithms, often leaving little time for students to develop a big-picture understanding of how systems are designed. With AI coding tools like Codex, students can now adopt a top-down approach, exploring and building complete systems from the very beginning. The emphasis shifts from mastering implementation details upfront to defining problems, structuring systems, evaluating alternatives, and making informed engineering decisions. Students can then explore the underlying theories and algorithms as the need arises, with a clearer understanding of how they contribute to the overall system.
+
+- **Top-Down vs. Bottom-Up**
+- **Big-Picture Thinking**
+- **Systems Thinking**
+- **Problem Decomposition**
+- **Abstraction**
+- **Trade-offs**
+- **Exploration vs. Exploitation**
+- **Encapsulation vs. Direct Access**
+- **Layered vs. Flat Architecture**
+- **Simplicity vs. Flexibility**
+- **Informed Decision-Making**
+- **Learning on Demand**
+
+## Main Idea — Candidate 2
+
+**When you show Go2 an open palm, how does it know to raise a paw?**
+
+Even students who have never written code can explore this question with a small experiment. We guide them through one greeting, showing them where to look, what to expect, and what to check if they get stuck. Each new idea comes from something they can see or change in HelloGo2. Once they try a second gesture, they can start asking their own questions about how Go2 sees a hand and chooses an action.
+
+1. **Find the greeting.** Open a terminal in the `HelloGo2` folder and run `python3 scripts/demo.py`. Look for `SportClient.Hello()` in the output. That’s the command to raise a paw. The demo simulates the gesture and prints the command, so you can try it without a robot or camera.
+2. **Change one word.** What do you think Go2 would do if you made a fist? Open [app.py](source/hellogo2/app.py), find `"palm"` inside `demo()`, and replace it with `"fist"`. Keep the quotation marks, save the file, and run the same command again.
+3. **Check your prediction.** Look for `SportClient.Sit()`. If you still see `Hello()`, check that you saved the file in the same project folder. Change `"fist"` back to `"palm"` and save. Now look at the [gesture examples below](#project-overview). What clues could a camera use to tell an open hand from a fist?
+
+## Project overview
 
 Show Go2 an open palm and it raises a paw. HelloGo2 connects the front camera, hand gestures and the controller using Python and the [Unitree SDK2](https://github.com/unitreerobotics/unitree_sdk2_python) high-level motion service. No ROS required.
 
