@@ -30,6 +30,19 @@ In this workshop, we’ll build a small robotics project together. We’ll guide
 
 By the end, we hope you’ll have the confidence to ask a question of your own and try a change to find the answer. What would you like your robot to do next?
 
+- **Computer Vision**
+- **Person Detection with YOLOv8n**
+- **Bounding Boxes and Confidence Scores**
+- **Hand Tracking with MediaPipe Hands**
+- **Hand Landmarks**
+- **Gesture Recognition**
+- **State Machine**
+- **Gesture-to-Action Mapping**
+- **Motion Control with Unitree SDK2**
+- **Sensor Feedback**
+- **Safety Checks**
+- **Testing and Debugging**
+
 ## Project overview
 
 Show Go2 an open palm and it raises a paw. HelloGo2 connects the front camera, hand gestures and the controller using Python and the [Unitree SDK2](https://github.com/unitreerobotics/unitree_sdk2_python) high-level motion service. No ROS required.

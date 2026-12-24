@@ -30,6 +30,19 @@
 
 我們希望，完成第一個專案後，你有信心提出自己的問題，也願意動手尋找答案。接下來，你想讓機器人學會什麼？
 
+- **Computer Vision** — 電腦視覺
+- **Person Detection with YOLOv8n** — 用 YOLOv8n 偵測行人
+- **Bounding Boxes and Confidence Scores** — 偵測框與信心分數
+- **Hand Tracking with MediaPipe Hands** — 用 MediaPipe Hands 追蹤手部
+- **Hand Landmarks** — 手部關鍵點
+- **Gesture Recognition** — 手勢辨識
+- **State Machine** — 狀態機
+- **Gesture-to-Action Mapping** — 手勢與動作的對應關係
+- **Motion Control with Unitree SDK2** — 用 Unitree SDK2 控制機器人動作
+- **Sensor Feedback** — 感測器回饋
+- **Safety Checks** — 安全檢查
+- **Testing and Debugging** — 測試與除錯
+
 ## 專案簡介
 
 向 Go2 張開手掌，牠就會抬爪打招呼。HelloGo2 使用 Python 和 [Unitree SDK2](https://github.com/unitreerobotics/unitree_sdk2_python) 高階運動服務，整合前置相機、手勢辨識和手把，無需安裝 ROS。
