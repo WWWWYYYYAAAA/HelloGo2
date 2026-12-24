@@ -24,13 +24,11 @@ Traditionally, programming education has focused on learning syntax, memorizing 
 
 ## Main Idea — Candidate 2
 
-**When you show Go2 an open palm, how does it know to raise a paw?**
+**Even if you’ve never written code, you can bring an idea to life and learn how it works along the way.**
 
-Even students who have never written code can explore this question with a small experiment. We guide them through one greeting, showing them where to look, what to expect, and what to check if they get stuck. Each new idea comes from something they can see or change in HelloGo2. Once they try a second gesture, they can start asking their own questions about how Go2 sees a hand and chooses an action.
+In this workshop, we’ll build a small robotics project together. We’ll guide you step by step, explain each idea when you need it, and help you figure out what to try when something goes wrong. As you see how your changes affect the robot’s behavior, you’ll start to see how a robot senses its surroundings and decides what to do.
 
-1. **Find the greeting.** Open a terminal in the `HelloGo2` folder and run `python3 scripts/demo.py`. Look for `SportClient.Hello()` in the output. That’s the command to raise a paw. The demo simulates the gesture and prints the command, so you can try it without a robot or camera.
-2. **Change one word.** What do you think Go2 would do if you made a fist? Open [app.py](source/hellogo2/app.py), find `"palm"` inside `demo()`, and replace it with `"fist"`. Keep the quotation marks, save the file, and run the same command again.
-3. **Check your prediction.** Look for `SportClient.Sit()`. If you still see `Hello()`, check that you saved the file in the same project folder. Change `"fist"` back to `"palm"` and save. Now look at the [gesture examples below](#project-overview). What clues could a camera use to tell an open hand from a fist?
+By the end, we hope you’ll have the confidence to ask a question of your own and try a change to find the answer. What would you like your robot to do next?
 
 ## Project overview
 
@@ -43,6 +41,15 @@ Show Go2 an open palm and it raises a paw. HelloGo2 connects the front camera, h
 ## Try it
 
 **Without a robot**, run `python3 scripts/demo.py` to follow a simulated greeting in the terminal.
+
+<details>
+<summary>Optional experiment: Change the simulated gesture</summary>
+
+1. **Find the greeting.** Open a terminal in the `HelloGo2` folder and run `python3 scripts/demo.py`. Look for `SportClient.Hello()` in the output. That’s the command to raise a paw. The demo simulates the gesture and prints the command, so you can try it without a robot or camera.
+2. **Change one word.** What do you think Go2 would do if you made a fist? Open [app.py](source/hellogo2/app.py), find `"palm"` inside `demo()`, and replace it with `"fist"`. Keep the quotation marks, save the file, and run the same command again.
+3. **Check your prediction.** Look for `SportClient.Sit()`. If you still see `Hello()`, check that you saved the file in the same project folder. Change `"fist"` back to `"palm"` and save. Now look at the [gesture examples above](#project-overview). What clues could a camera use to tell an open hand from a fist?
+
+</details>
 
 **With Go2**, use system Python on Ubuntu 20.04 (3.8) or 22.04 (3.10). The installer sets up Cyclone DDS, SDK2 and the vision models without a virtual environment.
 
